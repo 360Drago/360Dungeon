@@ -57,12 +57,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@900&display=swap"
     rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/landing.css?v=20260310j" />
-  <link rel="stylesheet" href="./css/token-shop-overrides.css" />
-  <link rel="stylesheet" href="./css/mobile-compat.css?v=20260310j" />
-  <link rel="stylesheet" href="./css/tutorial.css?v=20260310j" />
-  <script src="./js/site-ui.js?v=20260310j" defer></script>
-  <script src="./js/mobile-compat.js?v=20260310j" defer></script>
+  <link rel="stylesheet" href="./css/landing.css?v=20261223p" />
+  <link rel="stylesheet" href="./css/token-shop-overrides.css?v=20260927b" />
+  <link rel="stylesheet" href="./css/mobile-compat.css?v=20260927b" />
+  <link rel="stylesheet" href="./css/tutorial.css?v=20260927b" />
+  <script src="./js/site-ui.js?v=20261225a" defer></script>
+  <script src="./js/mobile-compat.js?v=20260927b" defer></script>
 </head>
 
 <body>
@@ -293,6 +293,45 @@
             </div>
           </button>
 
+          <button class="card" type="button" role="listitem" data-dungeon="constellation_temple" style="--card-accent:#38bdf8;"
+            aria-pressed="false">
+
+            <div class="cardTop">
+              <span class="icon" aria-hidden="true">
+                <img src="./assets/Svg/constellation_chest.svg" alt="" width="28" height="28" />
+              </span>
+
+              <div class="cardText">
+                <h2>Constellation Temple</h2>
+                <p class="simLine">
+                  Calculations:
+                  <span class="simCountWrap">
+                    <span class="simCount" data-count-for="constellation_temple">0</span>
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div class="shine" aria-hidden="true"></div>
+            <div class="background" aria-hidden="true">
+              <div class="tiles">
+                <div class="tile"></div>
+                <div class="tile"></div>
+                <div class="tile"></div>
+                <div class="tile"></div>
+                <div class="tile"></div>
+                <div class="tile"></div>
+                <div class="tile"></div>
+                <div class="tile"></div>
+                <div class="tile"></div>
+                <div class="tile"></div>
+              </div>
+              <div class="line line-1"></div>
+              <div class="line line-2"></div>
+              <div class="line line-3"></div>
+            </div>
+          </button>
+
         </div>
       </div>
       <p class="subtitle quickStartHint" id="quickStartHint">Pick a dungeon for quick start</p>
@@ -432,7 +471,7 @@
       <section class="options" id="options" aria-label="Calculator options">
         <div class="optionsHeader">
           <div class="optionsTitle">
-            <h3>Calculator Overview</h3>
+            <h3><span>Calculator Overview</span></h3>
             <p class="muted" id="selectionSummary">Select a dungeon and tier.</p>
 
             <!-- Item overview (changes based on selected dungeon) -->
@@ -472,6 +511,15 @@
                   <div class="lootName">Refined Chest</div>
                   <div class="lootQty">x <span id="lootRefinedQty">0</span></div>
                   <div class="lootSub">EV/chest: <span id="lootRefinedChestEv">—</span></div>
+                </div>
+              </div>
+              <div class="lootBox" data-loot="rune">
+                <img class="lootIcon" src="./assets/Svg/purity_rune.svg" alt="" />
+                <div class="lootMeta">
+                  <div class="lootName" data-i18n="ui.rune">Purity Rune</div>
+                  <div class="lootQty" id="runeQty"></div>
+                  <div class="lootSub" id="runeChance"></div>
+                  <div class="lootSub" id="runeValue"></div>
                 </div>
               </div>
               <button class="summaryInfoBtn overviewKeySavingsBtn" type="button" id="overviewKeySavingsInfoBtn" aria-label="Daily key savings details" aria-expanded="false">
@@ -815,41 +863,41 @@
     - item-hrid-shared.js provides shared /items/* HRID -> SVG filename/path helpers.
     - time-shared.js provides shared age/timestamp formatting helpers for refresh timers and stamps.
   -->
-  <script src="./js/storage-shared.js" defer></script>
-  <script src="./js/pricing-state-shared.js" defer></script>
-  <script src="./js/key-pricing-import-shared.js" defer></script>
-  <script src="./js/pricing-refresh-shared.js" defer></script>
-  <script src="./js/selection-ui-shared.js" defer></script>
-  <script src="./js/ui-state-shared.js" defer></script>
-  <script src="./js/text-shared.js" defer></script>
-  <script src="./js/number-shared.js" defer></script>
-  <script src="./js/player-input-shared.js" defer></script>
-  <script src="./js/dungeon-meta-shared.js" defer></script>
-  <script src="./js/market-shared.js" defer></script>
-  <script src="./js/init_Character_data.js" defer></script>
-  <script src="./js/item-name-i18n.js" defer></script>
-  <script src="./js/init-loader.js" defer></script>
-  <script src="./js/init-data-shared.js" defer></script>
-  <script src="./js/item-hrid-shared.js" defer></script>
-  <script src="./js/time-shared.js" defer></script>
-  <script src="./js/personal-loot-import-shared.js" defer></script>
-  <script src="./js/openable-loot-raw.js" defer></script>
-  <script src="./js/calculations.js" defer></script>
-  <script src="./js/calc-core.js" defer></script>
-  <script src="./js/chest-ev.js" defer></script>
-  <script src="./js/landing.js" defer></script>
-  <script src="./js/token-shop-inline.js" defer></script>
-  <script src="./js/keys-inline.js" defer></script>
-  <script src="./js/zone-compare-inline.js" defer></script>
-  <script src="./js/devtools.js" defer></script>
-  <script src="./js/tutorial/tutorial-storage.js?v=20260310j" defer></script>
-  <script src="./js/tutorial/tutorial-i18n.js?v=20260310j" defer></script>
-  <script src="./js/tutorial/tutorial-guides.js?v=20260310j" defer></script>
-  <script src="./js/tutorial/tutorial-chapters.js?v=20260310j" defer></script>
-  <script src="./js/tutorial/tutorial-position.js?v=20260310j" defer></script>
-  <script src="./js/tutorial/tutorial-ui.js?v=20260310j" defer></script>
-  <script src="./js/tutorial/tutorial-engine.js?v=20260310j" defer></script>
-  <script src="./js/tutorial/tutorial-init.js?v=20260310j" defer></script>
+  <script src="./js/storage-shared.js?v=20260927b" defer></script>
+  <script src="./js/pricing-state-shared.js?v=20261225a" defer></script>
+  <script src="./js/key-pricing-import-shared.js?v=20261223p" defer></script>
+  <script src="./js/pricing-refresh-shared.js?v=20260927b" defer></script>
+  <script src="./js/selection-ui-shared.js?v=20260927b" defer></script>
+  <script src="./js/ui-state-shared.js?v=20260927b" defer></script>
+  <script src="./js/text-shared.js?v=20260927b" defer></script>
+  <script src="./js/number-shared.js?v=20261225a" defer></script>
+  <script src="./js/player-input-shared.js?v=20260927b" defer></script>
+  <script src="./js/dungeon-meta-shared.js?v=20260927b" defer></script>
+  <script src="./js/market-shared.js?v=20260927b" defer></script>
+  <script src="./js/init_Character_data.js?v=20261223" defer></script>
+  <script src="./js/item-name-i18n.js?v=20260927b" defer></script>
+  <script src="./js/init-loader.js?v=20261223" defer></script>
+  <script src="./js/init-data-shared.js?v=20260927b" defer></script>
+  <script src="./js/item-hrid-shared.js?v=20260927b" defer></script>
+  <script src="./js/time-shared.js?v=20260927b" defer></script>
+  <script src="./js/personal-loot-import-shared.js?v=20260927b" defer></script>
+  <script src="./js/openable-loot-raw.js?v=20260927b" defer></script>
+  <script src="./js/calculations.js?v=20261225a" defer></script>
+  <script src="./js/calc-core.js?v=20261225a" defer></script>
+  <script src="./js/chest-ev.js?v=20261225a" defer></script>
+  <script src="./js/landing.js?v=20261225a" defer></script>
+  <script src="./js/token-shop-inline.js?v=20260927b" defer></script>
+  <script src="./js/keys-inline.js?v=20261223p" defer></script>
+  <script src="./js/zone-compare-inline.js?v=20261225a" defer></script>
+  <script src="./js/devtools.js?v=20261225a" defer></script>
+  <script src="./js/tutorial/tutorial-storage.js?v=20260927b" defer></script>
+  <script src="./js/tutorial/tutorial-i18n.js?v=20261225a" defer></script>
+  <script src="./js/tutorial/tutorial-guides.js?v=20260927b" defer></script>
+  <script src="./js/tutorial/tutorial-chapters.js?v=20261225a" defer></script>
+  <script src="./js/tutorial/tutorial-position.js?v=20260927b" defer></script>
+  <script src="./js/tutorial/tutorial-ui.js?v=20260927b" defer></script>
+  <script src="./js/tutorial/tutorial-engine.js?v=20260927b" defer></script>
+  <script src="./js/tutorial/tutorial-init.js?v=20260927b" defer></script>
 </body>
 
 </html>
