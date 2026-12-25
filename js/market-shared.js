@@ -48,8 +48,8 @@
     const ask = Number(askRaw);
     const bid = Number(bidRaw);
     return {
-      ask: Number.isFinite(ask) ? ask : null,
-      bid: Number.isFinite(bid) ? bid : null,
+      ask: Number.isFinite(ask) && ask > 0 ? ask : null,
+      bid: Number.isFinite(bid) && bid > 0 ? bid : null,
     };
   }
 
@@ -58,7 +58,7 @@
       json?.marketData?.[hrid]?.["0"] ??
       json?.marketData?.[hrid]?.[0] ??
       json?.[hrid]?.["0"] ??
-      json?.[hrid]?.[0] ??
+      json?.[hrid]?.[0] ?? json?.marketData?.[hrid] ?? json?.[hrid] ??
       null;
     return normalizeAskBidQuote(q0);
   }

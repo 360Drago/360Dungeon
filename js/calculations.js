@@ -11,8 +11,8 @@
 (() => {
   "use strict";
   const DAY_MINUTES = 1440;
-  const COMBAT_DROP_SCROLL_DURATION_MINUTES = 30;
-  const COMBAT_DROP_SCROLL_EXTRA_RATE = 0.15;
+  const COMBAT_DROP_SCROLL_DURATION_MINUTES = window.InitCharacterData.combatBuffs.scroll.duration / 6e10;
+  const COMBAT_DROP_SCROLL_EXTRA_RATE = window.InitCharacterData.combatBuffs.scroll.flatBoost;
   const COMBAT_DROP_SCROLL_MAX_COUNT = Math.floor(DAY_MINUTES / COMBAT_DROP_SCROLL_DURATION_MINUTES);
   const DEFAULT_MARKET_TAX_RATE = 0.04;
 
@@ -43,7 +43,7 @@
   function combatBuffExtraRate(buffTier) {
     const t = toNum(buffTier, NaN);
     if (!Number.isFinite(t) || t <= 0) return 0;
-    return 0.20 + ((t - 1) * 0.005);
+    return window.InitCharacterData.combatBuffs.community.flatBoost + ((t - 1) * window.InitCharacterData.combatBuffs.community.flatBoostLevelBonus);
   }
 
   function clampCombatDropScrollCount(raw) {
@@ -132,29 +132,36 @@
     return Math.round(base * (1 + extra));
   }
 
-  /** Base refined-chest drops per 24h at your runs/day, before buff. */
-  function computeBaseRefinedCount(runsPerDay, tierKey) {
-    const runs = Math.max(0, Math.floor(toNum(runsPerDay, 0)));
-    const t = String(tierKey || "").toUpperCase();
-    if (t === "T0") return 0;
-    if (t === "T1") return Math.round(runs * 0.33);
-    return runs;
+  function rewardRates(dungeonKey, tierKey) {
+    const tier = Number(String(tierKey || "T0").replace(/^T/i,""));
+    const id = dungeonKey || window.DungeonMetaShared.uiKeys[0];
+    const zone = window.InitCharacterData?.actionDetailMap?.["/actions/combat/" + id];
+    if (!zone || !Number.isInteger(tier) || tier < 0 || tier > zone.maxDifficulty)
+      throw new Error("Invalid dungeon reward data: " + id);
+    const rates = { chest:0, refined:0, rune:0 };
+    for (const r of zone.combatZoneInfo.dungeonInfo.rewardDropTable) {
+      const chance = Math.max(0, Math.min(1, r.dropRate + tier * (r.dropRatePerDifficultyTier || 0)));
+      const key = r.itemHrid === "/items/purity_rune" ? "rune"
+        : r.itemHrid.endsWith("_refinement_chest") ? "refined"
+        : r.itemHrid.endsWith("_chest") ? "chest" : null;
+      if (key) rates[key] += chance * (r.minCount + r.maxCount) / 2;
+    }
+    return rates;
   }
 
+  function computeRefinedPerRunRatio(tierKey, dungeonKey) {
+    return rewardRates(dungeonKey, tierKey).refined;
+  }
 
-  /** Refined chest ratio per run (expected), before buff. */
-  function computeRefinedPerRunRatio(tierKey) {
-    const t = String(tierKey || "").toUpperCase();
-    if (t === "T0") return 0;
-    if (t === "T1") return 0.33;
-    return 1;
+  function computeBaseRefinedCount(runsPerDay, tierKey, dungeonKey) {
+    return Math.round(Math.max(0, Math.floor(safe0(runsPerDay))) * computeRefinedPerRunRatio(tierKey, dungeonKey) + 1e-9);
   }
 
   /**
    * Compute the loot+key counts the UI stores in dungeon.lootCounts.
    * @returns {{runs:number, entry:number, chestKey:number, chest:number, refined:number, baseChest:number, baseRefined:number, extraRate:number}}
    */
-  function computeLootCountsFor24h({ clearMinutes, buffTier, tierKey, combatDropScrollCount = 0 }) {
+  function computeLootCountsFor24h({ dungeonKey, clearMinutes, buffTier, tierKey, combatDropScrollCount = 0 }) {
     const runs = computeRunsPerDay(clearMinutes);
     const combatExtraRate = combatBuffExtraRate(buffTier);
     const scrollPlan = computeCombatDropScrollPlan({ clearMinutes, scrollCount: combatDropScrollCount });
@@ -166,15 +173,11 @@
     // Combat drop scrolls add another +15% to the chest opportunities they cover.
     // Entry keys track *regular chests received* (not raw runs).
     const expectedChest = (runs * (1 + combatExtraRate)) + scrollExtraExpectedChest;
-    const chest = Math.round(expectedChest);
-
-    const t = String(tierKey || "").toUpperCase();
-    const refinedPerRunRatio = computeRefinedPerRunRatio(t);
-    const scrollExtraExpectedRefined = scrollExtraExpectedChest * refinedPerRunRatio;
-    let refined = 0;
-    if (t === "T1") refined = Math.round(chest * 0.33);
-    else if (t !== "T0") refined = chest;
-
+    const rates = rewardRates(dungeonKey, tierKey);
+    const chest = Math.round(expectedChest * rates.chest);
+    const refined = Math.round(expectedChest * rates.refined + 1e-9);
+    const runeCount = Number((expectedChest * rates.rune).toFixed(10));
+    const scrollExtraExpectedRefined = scrollExtraExpectedChest * rates.refined;
     const entry = chest;
     const chestKey = chest + refined;
 
@@ -185,7 +188,8 @@
       chest,
       refined,
       baseChest: runs,
-      baseRefined: (t === "T0") ? 0 : (t === "T1" ? (runs * 0.33) : runs),
+      baseRefined: runs * rates.refined,
+      runeCount,
       extraRate,
       combatExtraRate,
       scrollExtraRate,
@@ -278,6 +282,8 @@
   function computeChestCenteredProfitRangeAfterTaxAndFood({
     chestCount,
     refinedCount,
+    chestCoins = 0,
+    runeCount, runeBid, runeAsk,
     chestEvBid,
     chestEvAsk,
     refinedEvBid,
@@ -298,9 +304,9 @@
 
     const chestEv = orderedPair(chestEvBid, chestEvAsk);
     const refinedEv = orderedPair(refinedEvBid, refinedEvAsk);
-    const chestNetLow = chestEv.low * (1 - tax);
+    const chestNetLow = chestEv.low * (1 - tax) + chestCoins * tax;
     const refinedNetLow = refinedEv.low * (1 - tax);
-    const chestNetHigh = chestEv.high * (1 - tax);
+    const chestNetHigh = chestEv.high * (1 - tax) + chestCoins * tax;
     const refinedNetHigh = refinedEv.high * (1 - tax);
 
     const entryCost = orderedPair(entryAsk, entryBid);
@@ -312,8 +318,10 @@
     const regAfterHigh = chestNetHigh - chestKeyCost.low - entryCost.low;
     const refAfterHigh = refinedNetHigh - chestKeyCost.low;
 
-    const profitLow = (regAfterLow * cc) + (refAfterLow * rc) - food;
-    const profitHigh = (regAfterHigh * cc) + (refAfterHigh * rc) - food;
+    const rune = orderedPair(runeBid, runeAsk);
+    const netRunes = safe0(runeCount) * (1 - tax);
+    const profitLow = netRunes * rune.low + (regAfterLow * cc) + (refAfterLow * rc) - food;
+    const profitHigh = netRunes * rune.high + (regAfterHigh * cc) + (refAfterHigh * rc) - food;
 
     return {
       profitLow,
@@ -334,6 +342,8 @@
   function computeChestCenteredProfitPointAfterTaxAndFood({
     chestCount,
     refinedCount,
+    chestCoins = 0,
+    runeCount, runePrice,
     chestEv,
     refinedEv,
     entryPrice,
@@ -348,14 +358,14 @@
     const rc = safe0(refinedCount);
     const food = safe0(foodPerDay);
 
-    const chestNet = safe0(chestEv) * (1 - tax);
+    const chestNet = safe0(chestEv) * (1 - tax) + chestCoins * tax;
     const refinedNet = safe0(refinedEv) * (1 - tax);
     const e = safe0(entryPrice);
     const k = safe0(chestKeyPrice);
 
     const regAfter = chestNet - k - e;
     const refAfter = refinedNet - k;
-    const profit = (regAfter * cc) + (refAfter * rc) - food;
+    const profit = safe0(runeCount) * safe0(runePrice) * (1 - tax) + (regAfter * cc) + (refAfter * rc) - food;
 
     return { profit, regAfter, refAfter };
   }
@@ -369,6 +379,7 @@
     refinedCount,
     entryKeys,
     chestKeys,
+    runeCount,
     evBid,
     evAsk,
     prices,
@@ -393,7 +404,7 @@
     const t = Number.isFinite(taxRate) ? taxRate : getDefaultTaxRate();
     const tax = Math.max(0, Math.min(1, t));
 
-    const C_net_avg = C_gross_avg * (1 - tax);
+    const C_net_avg = C_gross_avg * (1 - tax) + tax * (safe0(evBid?.chestCoins) + safe0(evAsk?.chestCoins)) / 2;
     const R_net_avg = R_gross_avg * (1 - tax);
 
     const cc = safe0(chestCount);
@@ -404,7 +415,8 @@
 
     const lootChestNet = C_net_avg * cc;
     const lootRefNet = R_net_avg * rc;
-    const lootNetTot = lootChestNet + lootRefNet;
+    const runeNet = safe0(runeCount) * (safe0(evBid?.runePrice) + safe0(evAsk?.runePrice)) / 2 * (1 - t);
+    const lootNetTot = runeNet + lootChestNet + lootRefNet;
 
     const keysEntry = E_avg * ek;
     const keysChest = K_avg * ck;
@@ -413,7 +425,7 @@
     const regAfterKeys = C_net_avg - E_avg - K_avg;
     const refAfterKeys = R_net_avg - K_avg;
 
-    const profitBeforeFood = (regAfterKeys * cc) + (refAfterKeys * rc);
+    const profitBeforeFood = runeNet + (regAfterKeys * cc) + (refAfterKeys * rc);
     const profitAvg = profitBeforeFood - food;
 
     return {
@@ -446,6 +458,7 @@
     COMBAT_DROP_SCROLL_EXTRA_RATE,
     applyCombatBuffToLootCount,
     computeBaseRefinedCount,
+    rewardRates,
     computeRefinedPerRunRatio,
     computeLootCountsFor24h,
     getDefaultTaxRate,

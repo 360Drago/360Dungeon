@@ -98,6 +98,14 @@
       Object.entries(items).forEach(([hrid, item]) => {
         const name = String(item?.name || item?.displayName || item?.localizedName || "").trim();
         if (!name) return;
+        const translations = window.DungeonItemNameI18n;
+        for (const lang of ["en","zh-Hans","zh-Hant"]) {
+          const alias = translations?.getTranslatedItemName(hrid,name,lang) || name;
+          for (const text of [alias,alias.replace(/★$/, "(R)")]) {
+            itemNameToHrid.set(normalizeNameKey(text),hrid);
+            if (openableSet.has(hrid)) chestNameToHrid.set(normalizeNameKey(text),hrid);
+          }
+        }
         const key = normalizeNameKey(name);
         if (!itemNameToHrid.has(key)) itemNameToHrid.set(key, hrid);
         if (openableSet.has(hrid) && !chestNameToHrid.has(key)) chestNameToHrid.set(key, hrid);

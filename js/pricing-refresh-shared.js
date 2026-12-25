@@ -28,6 +28,8 @@
       marketSlim: opts.marketSlim,
       ev: opts.ev,
       evBid: opts.ev,
+      evAsk: null,
+      gameVersion: window.InitCharacterData.gameVersion,
     };
   }
 

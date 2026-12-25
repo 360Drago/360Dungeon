@@ -4,30 +4,31 @@
   // Ownership: shared dungeon uiKey metadata helpers.
   // Invariant: preserve current uiKey->short/name mappings and unknown-key fallbacks.
 
-  const UI_TO_SHORT = {
-    chimerical_den: "chimerical",
-    sinister_circus: "sinister",
-    enchanted_fortress: "enchanted",
-    pirate_cove: "pirate",
-  };
-
-  const UI_TO_NAME = {
-    chimerical_den: "Chimerical Den",
-    sinister_circus: "Sinister Circus",
-    enchanted_fortress: "Enchanted Fortress",
-    pirate_cove: "Pirate Cove",
-  };
+  // Append only. Saved links use this order.
+  const zones = [
+    { key: "chimerical_den", title: "Chimerical Den", icon: "./assets/Svg/Chimerical_den.svg", accent: "#34d399" },
+    { key: "sinister_circus", title: "Sinister Circus", icon: "./assets/Svg/Sinister_circus.svg", accent: "#f472b6" },
+    { key: "enchanted_fortress", title: "Enchanted Fortress", icon: "./assets/Svg/Enchanted_fortress.svg", accent: "#a78bfa" },
+    { key: "pirate_cove", title: "Pirate Cove", icon: "./assets/Svg/Pirate_cove.svg", accent: "#fb923c" },
+    { key: "constellation_temple", title: "Constellation Temple", icon: "./assets/Svg/constellation_chest.svg", accent: "#38bdf8" },
+  ];
+  const uiKeys = zones.map(z => z.key);
+  const shortNames = Object.fromEntries(uiKeys.map(k => [k, k.split("_")[0]]));
+  const names = Object.fromEntries(zones.map(z => [z.key, z.title]));
+  const chests = Object.fromEntries(Object.values(shortNames).map(id => [id, {
+    chest: "/items/" + id + "_chest", refined: "/items/" + id + "_refinement_chest"
+  }]));
 
   function shortForUiKey(uiKey) {
-    return UI_TO_SHORT[uiKey] || null;
+    return shortNames[uiKey] || null;
   }
 
   function shortForUiOrSelf(uiKey) {
-    return UI_TO_SHORT[uiKey] || uiKey;
+    return shortNames[uiKey] || uiKey;
   }
 
   function displayNameForUiKey(uiKey) {
-    return UI_TO_NAME[uiKey] || uiKey;
+    return names[uiKey] || uiKey;
   }
 
   function marketHridsForUiKey(uiKey) {
@@ -40,6 +41,7 @@
   }
 
   window.DungeonMetaShared = {
+    zones, uiKeys, shortNames, names, chests,
     shortForUiKey,
     shortForUiOrSelf,
     displayNameForUiKey,

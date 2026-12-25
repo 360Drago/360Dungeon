@@ -22,18 +22,8 @@
   };
   const SHARED_LOOT_OVERRIDE_ENABLED_KEY = "dungeon.lootOverrideEnabled";
   const SHARED_LOOT_PRICE_OVERRIDES_KEY = "dungeon.lootPriceOverrides";
-  const UI_TO_SHORT = {
-    chimerical_den: "chimerical",
-    sinister_circus: "sinister",
-    enchanted_fortress: "enchanted",
-    pirate_cove: "pirate",
-  };
-  const CHESTS = {
-    chimerical: { chest: "/items/chimerical_chest", refined: "/items/chimerical_refinement_chest" },
-    sinister: { chest: "/items/sinister_chest", refined: "/items/sinister_refinement_chest" },
-    enchanted: { chest: "/items/enchanted_chest", refined: "/items/enchanted_refinement_chest" },
-    pirate: { chest: "/items/pirate_chest", refined: "/items/pirate_refinement_chest" },
-  };
+  const UI_TO_SHORT = window.DungeonMetaShared.shortNames;
+  const CHESTS = window.DungeonMetaShared.chests;
   const LARGE_CHEST_HRID = "/items/large_treasure_chest";
   const MIRROR_HRID = "/items/mirror_of_protection";
   const BACKSLOT_HRIDS = [
@@ -762,40 +752,9 @@
     return { ask: null, bid: null };
   }
 
-  async function buildLowDropOverrides(shortKey, enabled) {
-    if (!enabled) return {};
-    const raw = window.OpenableLootRaw || null;
-    if (!raw?.ready) return {};
-    const set = CHESTS[shortKey];
-    if (!set) return {};
-    await raw.ready();
-
-    const out = {};
-    const add = (hrid) => { if (hrid) out[hrid] = 0; };
-    const chance = (r) => Number.isFinite(Number(r?.chance)) ? Number(r.chance) : 0;
-
-    const chestRows = raw.getDirectDetailRows(set.chest) || [];
-    const refRows = raw.getDirectDetailRows(set.refined) || [];
-    chestRows.forEach((r) => { if (chance(r) < 0.01) add(r.itemHrid); });
-    refRows.forEach((r) => { if (chance(r) < 0.01) add(r.itemHrid); });
-
-    const large = chestRows.find((r) => String(r?.itemHrid || "") === LARGE_CHEST_HRID);
-    const pLarge = chance(large);
-    if (pLarge > 0) {
-      if (pLarge < 0.01) add(LARGE_CHEST_HRID);
-      const nested = raw.getDirectDetailRows(LARGE_CHEST_HRID) || [];
-      nested.forEach((r) => { if ((pLarge * chance(r)) < 0.01) add(r.itemHrid); });
-    }
-
-    return out;
-  }
-
   async function buildZoneCompareOverrides(dungeonKey, marketData) {
     const zc = readZoneCompareState();
-    const short = toShortDungeonKey(dungeonKey);
-    const low = await buildLowDropOverrides(short, !!zc.lowDrop);
-
-    let out = mergeOverrideMaps(null, low) || {};
+    let out = {};
 
     if (zc.mirrorBackslot) {
       const mirrorAB = extractAskBid(marketData, MIRROR_HRID);
@@ -1451,7 +1410,9 @@
     const baseOverrides = window.DungeonAPI.getActiveLootOverrides?.() || null;
     const zcOverrides = zoneCompareOn ? await buildZoneCompareOverrides(dungeonKey, marketData) : null;
     const priceOverrides = mergeOverrideMaps(baseOverrides, zcOverrides);
+    const removeLowDrops = zoneCompareOn && readZoneCompareState().lowDrop;
     const ev = await window.DungeonChestEV.computeDungeonChestEV({
+      removeLowDrops,
       dungeonKey,
       marketData,
       side,
@@ -1463,7 +1424,9 @@
       side,
       runsPerDay: runs,
       buffTier: buff,
-      taxPct: tax
+      taxPct: tax,
+      removeLowDrops,
+      overrideLootMap: priceOverrides
     });
     return { ev };
   }
@@ -1536,6 +1499,11 @@
 
       // Render refined section
       renderRefined(ev);
+      const rune = dungeonKey && /^T[012]$/.test(selectedTier) ? window.DungeonCalculations.rewardRates(dungeonKey, selectedTier).rune : 0;
+      const direct = document.createElement("div");
+      direct.textContent = t("ui.rune","Purity Rune") + " · " + +(rune * 100).toFixed(2) + "% · " +
+        (rune ? (ev?.runePrice ?? t("ui.missingQuote","Missing")) : "—");
+      document.getElementById("devRefined")?.append(direct);
 
       const traceEl = document.getElementById("devTrace");
       if (traceEl) traceEl.textContent = JSON.stringify(window.DungeonCalc.lastTrace || {}, null, 2);

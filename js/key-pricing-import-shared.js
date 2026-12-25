@@ -43,6 +43,7 @@
   }
 
   function toFiniteOrNull(value) {
+    if (value == null || String(value).trim() === "") return null;
     const n = Number(value);
     return Number.isFinite(n) ? n : null;
   }
@@ -112,6 +113,7 @@
       guzzlingPouchEnabled: !!base.guzzlingPouchEnabled,
       guzzlingPouchLevel: Math.max(0, Math.floor(Number(base.guzzlingPouchLevel) || 0)),
       overrideCount,
+      missingIngredients: Array.isArray(base.missingIngredients) ? base.missingIngredients : [],
       entryPrice,
       chestKeyPrice,
       entryAsk: Number.isFinite(entryPrice) ? entryPrice : -1,

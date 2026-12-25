@@ -46,8 +46,8 @@
   }
 
   function pickFiniteOrFallback(obj, primaryKey, fallbackKey) {
-    if (obj && Number.isFinite(obj[primaryKey])) return obj[primaryKey];
-    if (obj && Number.isFinite(obj[fallbackKey])) return obj[fallbackKey];
+    if (obj && Object.hasOwn(obj, primaryKey)) return obj[primaryKey] > 0 ? obj[primaryKey] : null;
+    if (obj && Number.isFinite(obj[fallbackKey]) && obj[fallbackKey] > 0) return obj[fallbackKey];
     return null;
   }
 
@@ -105,6 +105,82 @@
     return getSavedKeyPricesAB(officialSaved, dungeonKey);
   }
 
+  // Use the planner only when neither side is priced. Manual zero is valid.
+  async function withCraftCosts(dungeonKey, raw, apiSource) {
+    const missing = ["entry", "chestKey"].filter(key =>
+      !["Ask", "Bid"].some(side => Number.isFinite(raw?.[key + side]) && raw[key + side] >= 0));
+    if (!missing.length || raw?.buyMode) return raw;
+    const plan = await window.DungeonKeyPricingImportShared?.ensureImportedPricing(dungeonKey, { apiSource });
+    if (!plan) return raw;
+    const result = { ...raw, craftKeys: [] };
+    for (const key of missing) {
+      const price = plan[key + "Price"];
+      if (Number.isFinite(price) && price >= 0) {
+        result[key + "Ask"] = result[key + "Bid"] = price;
+        result.craftKeys.push(key);
+      } else result.missingIngredients = plan.missingIngredients;
+    }
+    return result;
+  }
+
+  // Keep missing quotes in the snapshot. Only the profit calculation may
+  // substitute the opposite key quote or omit an unavailable cost.
+  function estimateKeyPrices(dungeonKey, raw, includeAsk) {
+    const ids = window.DungeonMetaShared.marketHridsForUiKey(dungeonKey);
+    const prices = {};
+    const omitted = [];
+    const substituted = [];
+    const valid = v => Number.isFinite(v) && v >= 0;
+    for (const key of ["entry", "chestKey"]) {
+      const name = window.InitCharacterData.itemDetailMap[ids[key]].name;
+      const ask = raw?.[key + "Ask"];
+      const bid = raw?.[key + "Bid"];
+      prices[key + "Ask"] = valid(ask) ? ask : valid(bid) ? bid : 0;
+      prices[key + "Bid"] = valid(bid) ? bid : prices[key + "Ask"];
+      if (!valid(bid) && !valid(ask)) omitted.push(name);
+      else if (!valid(bid) || (includeAsk && !valid(ask))) {
+        const a = t("ui.ask", "Ask");
+        const b = t("ui.bid", "Bid");
+        substituted.push(name + " (" + (valid(bid) ? a + " → " + b : b + " → " + a) + ")");
+      }
+    }
+    const notes = [];
+    if (raw?.craftKeys?.length) {
+      const names = raw.craftKeys.map(key => window.InitCharacterData.itemDetailMap[ids[key]].name);
+      notes.push(t("ui.craftFallback", "Using crafting cost") + " — " + names.join(", "));
+    }
+    if (omitted.length) notes.push(t("ui.omittedKeys", "Key costs excluded") + " — " + omitted.join(", "));
+    if (raw?.missingIngredients?.length) {
+      const names = raw.missingIngredients.map(id => window.InitCharacterData.itemDetailMap[id]?.name || id);
+      notes.push(t("ui.missingIngredients", "Missing ingredient prices") + " — " + names.join(", "));
+    }
+    if (substituted.length) notes.push(t("ui.keyQuoteFallback", "Missing key quote → price used") + " — " + substituted.join(", "));
+    return { prices, notes };
+  }
+
+  function missingLootPrices(ev, { refined, rune }) {
+    const names = new Set();
+    for (const item of ev?.missingItems || []) {
+      const name = item.replace(/^\(no price\) /, "");
+      if (refined || name !== ev.refinedShardName) names.add(name);
+    }
+    if (rune && !Number.isFinite(ev?.runePrice)) names.add(t("ui.rune", "Purity Rune"));
+    return names;
+  }
+
+  function profitNotes(keyEstimate, evBid, evAsk, loot) {
+    const notes = [...keyEstimate.notes];
+    const bid = missingLootPrices(evBid, loot);
+    const ask = evAsk ? missingLootPrices(evAsk, loot) : bid;
+    const missing = [...new Set([...bid, ...ask])].map(name => {
+      if (bid.has(name) && ask.has(name)) return name;
+      const side = bid.has(name) ? t("ui.bid", "Bid") : t("ui.ask", "Ask");
+      return name + " (" + side + ")";
+    });
+    if (missing.length) notes.push(t("ui.omittedLoot", "Missing loot prices excluded") + " — " + missing.join(", "));
+    return notes;
+  }
+
   function pricingModelLabel(model, opts = {}) {
     if (model === "api") {
       return normalizeApiSource(opts?.activeApiSource) === "other"
@@ -136,6 +212,9 @@
     getSavedKeyPricesAB,
     applyManualKeyOverrides,
     getPricesABForModel,
+    withCraftCosts,
+    estimateKeyPrices,
+    profitNotes,
     pricingModelLabel,
   };
 })();

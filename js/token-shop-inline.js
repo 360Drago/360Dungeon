@@ -4,30 +4,16 @@
   // Ownership: inline Token Shop panel for the selected dungeon.
   // Invariant: preserve row ordering, coins/token derivations, and displayed output text.
 
-  const UI_TO_SHORT = {
-    chimerical_den: "chimerical",
-    sinister_circus: "sinister",
-    enchanted_fortress: "enchanted",
-    pirate_cove: "pirate",
-  };
-  const UI_TO_NAME = {
-    chimerical_den: "Chimerical Den",
-    sinister_circus: "Sinister Circus",
-    enchanted_fortress: "Enchanted Fortress",
-    pirate_cove: "Pirate Cove",
-  };
-  const FALLBACK_ZONES = [
-    { key: "chimerical_den", title: "Chimerical Den", icon: "./assets/Svg/Chimerical_den.svg", accent: "#34d399" },
-    { key: "sinister_circus", title: "Sinister Circus", icon: "./assets/Svg/Sinister_circus.svg", accent: "#f472b6" },
-    { key: "enchanted_fortress", title: "Enchanted Fortress", icon: "./assets/Svg/Enchanted_fortress.svg", accent: "#a78bfa" },
-    { key: "pirate_cove", title: "Pirate Cove", icon: "./assets/Svg/Pirate_cove.svg", accent: "#fb923c" },
-  ];
+  const UI_TO_SHORT = window.DungeonMetaShared.shortNames;
+  const UI_TO_NAME = window.DungeonMetaShared.names;
+  const FALLBACK_ZONES = window.DungeonMetaShared.zones;
 
   const DROPS_DIR = {
     chimerical: "./assets/Svg/",
     sinister: "./assets/Svg/",
     enchanted: "./assets/Svg/",
     pirate: "./assets/Svg/",
+    constellation: "./assets/Svg/",
   };
 
   const HIDE_ITEM_HRIDS = new Set([
@@ -60,12 +46,12 @@
       body.token-shop-active .cardStage,
       body.token-shop-active #selectionBar { display:none !important; }
       #tokenShopInline .tsShell {
-        max-width: 1100px;
+        max-width: var(--maxw);
         margin: 0 auto;
       }
       #tokenShopInline .tsGrid {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 12px;
         align-items: stretch;
       }
@@ -319,8 +305,15 @@
       html[data-theme="light"] #tokenShopInline .tsZoneRow.is-best {
         background: color-mix(in srgb, var(--ts-accent) 12%, rgba(255,255,255,0.52));
       }
-      @media (max-width: 1180px) {
-        #tokenShopInline .tsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      @media (max-width: 1060px) {
+        #tokenShopInline .tsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      }
+      @media (min-width:1061px) and (max-width:1350px) {
+        #tokenShopInline .tsGrid {gap:8px}
+        #tokenShopInline .tsZoneCard {padding:7px}
+        #tokenShopInline .tsZoneBody {padding:7px 5px}
+        #tokenShopInline .tsZoneCols, #tokenShopInline .tsZoneRow {grid-template-columns:minmax(0,1fr) 62px;gap:4px}
+        #tokenShopInline .tsZoneName {white-space:normal;line-height:1.15}
       }
       @media (max-width: 780px) {
         #tokenShopInline .tsGrid { grid-template-columns: 1fr; }
@@ -420,6 +413,7 @@
   }
 
   function fmtCpt(n) {
+    if (n > 0 && n < 1) return n < 0.01 ? "<0.01" : n.toFixed(2);
     const formatter = getNumberShared()?.formatWholeNumber;
     if (typeof formatter === "function") return formatter(n, { invalidText: "—", mode: "floor" });
     if (n == null || !Number.isFinite(n)) return "—";
@@ -591,7 +585,7 @@
   }
 
   function priceCellHtml(price, cpt, model, showCheck, showExtras) {
-    const main = fmtCoins(price);
+    const main = Number.isFinite(price) ? fmtCoins(price) : t("ui.missingQuote","Missing");
     if (!showExtras) return `<div class="priceCell"><span class="priceMain">${escHtml(main)}</span></div>`;
 
     const hasCpt = (typeof cpt === "number" && Number.isFinite(cpt) && cpt > 0);
@@ -734,8 +728,8 @@
       const iconHtml = row.icon ? `<img src="${escAttr(row.icon)}" alt="" class="icon" loading="lazy" onerror="this.style.display='none'">` : "";
       return `
         <div class="tsZoneRow${rowClass}">
-          <div class="tsZoneLabel">${iconHtml}<span class="tsZoneName">${escHtml(summaryItemName(row.item))}</span></div>
-          <div class="tsZoneValue tsRight"><span class="tsZoneValueWrap">${mark}<span>${escHtml(fmtCpt(row.askCpt))}</span></span></div>
+          <div class="tsZoneLabel">${iconHtml}<span class="tsZoneName">${escHtml(zoneData.uiKey === "constellation_temple" && row.hrid !== zoneData.essenceHrid ? row.item : summaryItemName(row.item))}</span></div>
+          <div class="tsZoneValue tsRight"><span class="tsZoneValueWrap">${mark}<span>${escHtml(row.askCpt == null ? t("ui.missingQuote","Missing") : fmtCpt(row.askCpt))}</span></span></div>
         </div>
       `;
     }).join("");

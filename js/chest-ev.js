@@ -18,19 +18,9 @@
   // ----------------------------
   // Keys / constants
   // ----------------------------
-  const UI_KEY_MAP = {
-    chimerical_den: "chimerical",
-    sinister_circus: "sinister",
-    enchanted_fortress: "enchanted",
-    pirate_cove: "pirate",
-  };
+  const UI_KEY_MAP = window.DungeonMetaShared.shortNames;
 
-  const DUNGEON_TO_CHEST_ITEM_HRID = {
-    chimerical: { chest: "/items/chimerical_chest", refined: "/items/chimerical_refinement_chest" },
-    sinister: { chest: "/items/sinister_chest", refined: "/items/sinister_refinement_chest" },
-    enchanted: { chest: "/items/enchanted_chest", refined: "/items/enchanted_refinement_chest" },
-    pirate: { chest: "/items/pirate_chest", refined: "/items/pirate_refinement_chest" },
-  };
+  const DUNGEON_TO_CHEST_ITEM_HRID = window.DungeonMetaShared.chests;
 
   const LARGE_TREASURE_CHEST_HRID = "/items/large_treasure_chest";
   const COIN_HRID = "/items/coin";
@@ -267,27 +257,8 @@
     const entry = marketData?.[hrid];
     if (!entry) return null;
 
-    // Common shape: {a,b}
-    if (typeof entry.a === "number" || typeof entry.b === "number") {
-      return {
-        ask: (typeof entry.a === "number") ? entry.a : null,
-        bid: (typeof entry.b === "number") ? entry.b : null,
-        overridden: false,
-      };
-    }
-
-    // Enhancement map shape: {"0":{a,b}, ...}
-    if (typeof entry === "object") {
-      const lvl = entry[String(enhancementLevel)] || entry["0"] || Object.values(entry)[0];
-      if (!lvl) return null;
-      return {
-        ask: (typeof lvl.a === "number") ? lvl.a : null,
-        bid: (typeof lvl.b === "number") ? lvl.b : null,
-        overridden: false,
-      };
-    }
-
-    return null;
+    const quote = window.DungeonMarketShared.normalizeAskBidQuote(entry[String(enhancementLevel)] || entry);
+    return { ...quote, overridden:false };
   }
 
   // ----------------------------
@@ -529,12 +500,12 @@
   // ----------------------------
   // EV for openables (uses OpenableLootRaw rows)
   // ----------------------------
-  async function computeOpenableEV(openableHrid, marketData, side, ctx, memo, priceOverrides) {
+  async function computeOpenableEV(openableHrid, marketData, side, ctx, memo, priceOverrides, parentChance = 1) {
     const init = await ensureInit();
     const raw = await ensureOpenableLootRaw();
 
     memo = memo || new Map();
-    const memoKey = `${openableHrid}|${side}`;
+    const memoKey = parentChance + "|" + `${openableHrid}|${side}`;
     if (memo.has(memoKey)) return memo.get(memoKey);
 
     const rows = getOpenableRowsForValuation(openableHrid, raw);
@@ -542,12 +513,18 @@
     const activePersonalProfile = readPersonalOpenableProfile(openableHrid);
 
     const breakdown = [];
+    let coins = 0;
     const missingSet = ctx?.missingSet || new Set();
 
     for (const r of rows) {
       const itemHrid = r.itemHrid;
       const expectedQty = rowExpectedQty(r);
       const p = Number.isFinite(Number(r.chance)) ? Number(r.chance) : (expectedQty > 0 ? 1 : 0);
+      const pathChance = parentChance * p;
+      if (ctx.removeLowDrops && pathChance < 0.01) {
+        ctx.filteredRows++;
+        continue;
+      }
       const meanQty = Number.isFinite(Number(r.meanCount)) ? Number(r.meanCount) : expectedQty;
 
       // unit value resolution (override -> special -> token-like/cowbell/coin -> market -> openableEV -> tokenShop fallback -> 0)
@@ -606,7 +583,7 @@
       }
 
       // 4) market
-      if (unitValue == null && typeof marketSidePrice === "number" && Number.isFinite(marketSidePrice) && marketSidePrice > 0) {
+      if (itemHrid !== LARGE_TREASURE_CHEST_HRID && unitValue == null && typeof marketSidePrice === "number" && Number.isFinite(marketSidePrice) && marketSidePrice > 0) {
         unitValue = marketSidePrice;
         valuedVia = "market";
       }
@@ -615,9 +592,10 @@
       if (unitValue == null && !SPECIAL_ITEM_HRIDS.has(itemHrid)) {
         // Only treat as openable if it has rows
         if (hasOpenableValuationRows(itemHrid, raw)) {
-          const sub = await computeOpenableEV(itemHrid, marketData, side, ctx, memo, priceOverrides);
+          const sub = await computeOpenableEV(itemHrid, marketData, side, ctx, memo, priceOverrides, pathChance);
           if (sub && typeof sub.ev === "number") {
             unitValue = sub.ev;
+            coins += expectedQty * sub.coins;
             valuedVia = "openableEV";
           }
         }
@@ -636,10 +614,11 @@
       if (unitValue == null) unitValue = 0;
 
       const contrib = unitValue * expectedQty;
+      if (itemHrid === COIN_HRID) coins += contrib;
 
-      if (!overridden && unitValue === 0 && expectedQty > 0 && !String(valuedVia || "").startsWith("special:")) {
+      if ((!overridden || marketSidePrice == null) && unitValue === 0 && expectedQty > 0 && !String(valuedVia || "").startsWith("special:")) {
         const nm = nameForHrid(itemHrid, init) || itemHrid;
-        if (itemHrid !== COIN_HRID && !ctx?.tokenLikeHrids?.has(itemHrid)) {
+        if (itemHrid !== COIN_HRID) {
           missingSet.add(`(no price) ${nm}`);
         }
       }
@@ -663,6 +642,7 @@
 
     const result = {
       ev,
+      coins,
       breakdown,
       sourceMode: activePersonalProfile?.rows?.length ? "personal" : "theoretical",
       observedOpens: Number(activePersonalProfile?.opens) || 0,
@@ -674,7 +654,7 @@
   // ----------------------------
   // Core compute: dungeon chest EV
   // ----------------------------
-  async function computeDungeonChestEV({ dungeonKey, marketData, side = "bid", priceOverrides = null }) {
+  async function computeDungeonChestEV({ dungeonKey, marketData, side = "bid", priceOverrides = null, removeLowDrops = false }) {
     const dk = uiToShortDungeonKey(dungeonKey);
 
     if (!marketData) {
@@ -737,13 +717,11 @@
       cowbellSource: cowbellEachInfo.source,
       tokenShopValueByHrid,
       missingSet,
+      removeLowDrops,
+      filteredRows: 0,
     };
 
     const memo = new Map();
-
-    // Large Treasure Chest open EV (used for display + nested rows)
-    const largeRes = await computeOpenableEV(LARGE_TREASURE_CHEST_HRID, marketData, side, ctx, memo, priceOverrides);
-    const largeChestOpenEv = largeRes?.ev ?? 0;
 
     // Refined chest EV + expected shards
     const raw = window.OpenableLootRaw;
@@ -768,7 +746,7 @@
     if (refinedShardHrid) {
       const mp = getMarketPrice(marketData, refinedShardHrid, 0, priceOverrides);
       const px = pickSide(mp, side);
-      if (typeof px === "number" && px > 0) {
+      if (typeof px === "number" && (px > 0 || mp?.overridden)) {
         refinedShardUnitValue = px;
         refinedValuedVia = mp?.overridden ? "override" : "market";
       } else {
@@ -776,12 +754,6 @@
         if (typeof implied === "number" && implied > 0) {
           refinedShardUnitValue = implied;
           refinedValuedVia = "tokenShop";
-        } else if (tokenValue > 0) {
-          // Common known shard cost fallback (if shop parsing didn’t find it)
-          refinedShardUnitValue = 2000 * tokenValue;
-          refinedValuedVia = "tokenShop:fallback2000";
-        } else {
-          missingSet.add(`(no token value) ${refinedShardName || refinedShardHrid}`);
         }
       }
     }
@@ -792,10 +764,14 @@
     // Main chest EV (this uses OpenableLootRaw rows + nested openables)
     const chestRes = await computeOpenableEV(chestHrid, marketData, side, ctx, memo, priceOverrides);
     const chestEv = chestRes?.ev ?? 0;
+    const largeChestOpenEv = chestRes?.breakdown.find(r => r.hrid === LARGE_TREASURE_CHEST_HRID)?.unitValue ?? 0;
     const breakdown = chestRes?.breakdown || [];
 
     return {
       chestEv,
+      chestCoins: chestRes?.coins ?? 0,
+      filteredRows: ctx.filteredRows,
+      runePrice: pickSide(getMarketPrice(marketData, "/items/purity_rune", 0, priceOverrides), side),
       refinedChestEv,
       largeChestOpenEv,
       cowbellEachValue: cowbellEachInfo.each,
@@ -870,9 +846,6 @@
     const primary = pickSide(marketPrice, side);
     if (typeof primary === "number" && Number.isFinite(primary) && primary > 0) return primary;
 
-    const altSide = side === "ask" ? "bid" : "ask";
-    const alt = pickSide(marketPrice, altSide);
-    if (typeof alt === "number" && Number.isFinite(alt) && alt > 0) return alt;
 
     return null;
   }
@@ -908,6 +881,7 @@
       });
     }
 
+    addHrid("/items/purity_rune");
     for (const r of chestDirect) addHrid(r.itemHrid, false);
     for (const r of refinedDirect) addHrid(r.itemHrid, false);
 
@@ -969,6 +943,7 @@
 
     const hrids = new Set();
 
+    hrids.add("/items/purity_rune");
     // Chest leaf items (flatten nested openables)
     for (const h of [chestHrid, refinedHrid, LARGE_TREASURE_CHEST_HRID]) {
       if (!h) continue;

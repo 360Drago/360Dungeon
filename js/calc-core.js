@@ -31,17 +31,6 @@
     return fallbackBuffExtraRate(buffTier);
   }
 
-  function fallbackRefinedPerRunRatio(tier) {
-    return tier === "T0" ? 0 : (tier === "T1" ? 0.33 : 1);
-  }
-
-  function resolveRefinedPerRunRatio(tier) {
-    if (window.DungeonCalculations?.computeRefinedPerRunRatio) {
-      return window.DungeonCalculations.computeRefinedPerRunRatio(tier);
-    }
-    return fallbackRefinedPerRunRatio(tier);
-  }
-
   function pctToRate(pct) {
     return Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) / 100 : 0;
   }
@@ -70,7 +59,11 @@
     try {
       requireCoreModules();
 
-      const pricesAB = window.DungeonAPI.getKeyPricesAB(dungeonKey, pricing);
+      const source = pricing === "other" || pricing === "official" ? pricing : window.DungeonAPI.getActiveApiSource?.();
+      const quotes = window.DungeonAPI.getKeyPricesAB(dungeonKey, pricing);
+      const resolved = pricing === "keyplanner" ? quotes
+        : await window.DungeonPricingStateShared.withCraftCosts(dungeonKey, quotes, source);
+      const pricesAB = window.DungeonPricingStateShared.estimateKeyPrices(dungeonKey, resolved, true).prices;
       const marketSlim = window.DungeonAPI.getMarketSlim(dungeonKey, pricing);
       const priceOverrides = overrideLootMap || window.DungeonAPI.getActiveLootOverrides?.() || null;
       const ev = await window.DungeonChestEV.computeDungeonChestEV({
@@ -78,6 +71,7 @@
         marketData: marketSlim,
         side,
         priceOverrides,
+        removeLowDrops: opts.removeLowDrops,
       });
 
       if (!ev || typeof ev.chestEv !== "number") {
@@ -89,18 +83,19 @@
       const rpDay = safeNum(runsPerDay);
       const buffExtra = resolveBuffExtraRate(buffTier);
       const tier = window.DungeonAPI.getSelectedTier?.() || "T1";
-      const refinedPerRun = resolveRefinedPerRunRatio(tier);
+      const rates = window.DungeonCalculations.rewardRates(dungeonKey, tier);
+      const refinedPerRun = rates.refined;
 
       const chestsPerRun = 1 + buffExtra;
       const refinedPerRunBuffed = refinedPerRun * (1 + buffExtra);
 
       const chestEv = safeNum(ev?.chestEv);
       const refinedEv = safeNum(ev?.refinedChestEv);
-      const revPerRun = (chestEv * chestsPerRun) + (refinedEv * refinedPerRunBuffed);
+      const revPerRun = rates.rune * (1 + buffExtra) * safeNum(ev?.runePrice) + (chestEv * chestsPerRun) + (refinedEv * refinedPerRunBuffed);
 
       const taxPctEff = (taxPct != null) ? safeNum(taxPct) : resolveDefaultTaxPct();
       const taxRate = pctToRate(taxPctEff);
-      const revAfterTaxPerRun = revPerRun * (1 - taxRate);
+      const revAfterTaxPerRun = revPerRun * (1 - taxRate) + (ev.chestCoins || 0) * chestsPerRun * taxRate;
 
       const entryAsk = safeNum(pricesAB.entryAsk);
       const entryBid = safeNum(pricesAB.entryBid);
@@ -115,8 +110,10 @@
       const costWorst = (entryAsk * entryKeysPerRun) + (chestAsk * chestKeysPerRun) + foodPerRun;
       const costBest = (entryBid * entryKeysPerRun) + (chestBid * chestKeysPerRun) + foodPerRun;
 
-      const profitRunLow = revAfterTaxPerRun - costWorst;
-      const profitRunHigh = revAfterTaxPerRun - costBest;
+      const priced = [pricesAB.entryAsk, pricesAB.entryBid, pricesAB.chestKeyAsk, pricesAB.chestKeyBid]
+        .every(v => Number.isFinite(v) && v >= 0);
+      const profitRunLow = priced ? revAfterTaxPerRun - costWorst : NaN;
+      const profitRunHigh = priced ? revAfterTaxPerRun - costBest : NaN;
 
       const clearMin = Math.max(1, window.DungeonAPI.getClearMinutes?.() || 60);
       const runsPerHour = 60 / clearMin;

@@ -215,12 +215,6 @@
     return `+${normalizeGuzzlingPouchLevel(levelRaw)}`;
   }
 
-  function roundToTenths(value) {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return null;
-    return Math.round(n * 10) / 10;
-  }
-
   // Artisan Tea's 10% material reduction scales by (1 + drink concentration).
   function artisanTeaMaterialMultiplier(options = {}) {
     if (!normalizeArtisanEnabled(options.artisanEnabled)) return 1;
@@ -291,7 +285,7 @@
   }
 
   function hasUsableMarketplacePayload(json) {
-    return isRecordObject(json?.marketData);
+    return isRecordObject(json?.marketData) || (isRecordObject(json) && Object.keys(json).some(k => k.startsWith("/items/")));
   }
 
   function loadCalcState() {
@@ -314,7 +308,7 @@
     try {
       bankRawMap = normalizeRawStringMap(JSON.parse(String(storageGetItem(CALC_BANK_MAP_KEY) || "{}")));
     } catch (_) { }
-    const legacyTarget = parsePositiveInteger(targetRaw);
+    const legacyTarget = storageGetItem(CALC_TARGET_MAP_KEY) == null ? parsePositiveInteger(targetRaw) : null;
     const selectedDungeonKey = getSelectedDungeonKey();
     const selectedTargetKey = recipeTargetMapKey(selectedDungeonKey, selectedType);
     if (selectedTargetKey && legacyTarget && !targetRawMap[selectedTargetKey] && String(legacyTarget) !== DEFAULT_TARGET_RAW) {
@@ -473,14 +467,14 @@
         display: none !important;
       }
       #keysInline .keysShell {
-        max-width: 1100px;
+        max-width: var(--maxw);
         margin: 0 auto;
       }
       #keysInline .keysGrid {
         display: flex;
         gap: 12px;
         align-items: stretch;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
       }
       #keysInline .keysZoneCard {
         flex: 1 1 0;
@@ -508,7 +502,7 @@
         border-color: color-mix(in srgb, var(--keys-accent) 50%, rgba(255, 255, 255, 0.18));
       }
       #keysInline .keysZoneCard.is-selected {
-        flex-grow: 1.9;
+        flex-grow: 1.48;
         border-color: color-mix(in srgb, var(--keys-accent) 75%, rgba(255, 255, 255, 0.2));
         background:
           linear-gradient(180deg, color-mix(in srgb, var(--keys-accent) 10%, rgba(255,255,255,.02)) 0%, rgba(0,0,0,.18) 52%);
@@ -1149,10 +1143,27 @@
         border-color: rgba(148, 163, 184, 0.38);
       }
 
-      @media (max-width: 1180px) {
-        #keysInline .keysGrid {
-          flex-wrap: wrap;
+      #keysInline .keysTypeBar { display:flex; justify-content:center; margin:0 auto 12px; }
+      #keysInline .keysTypeBar .keysSegBtn { font-size:13px; min-height:30px; padding:0 16px; }
+      #keysInline .keysZoneName { white-space:normal; line-height:1.2; }
+      #keysInline .keysZoneHead { min-height:32px; }
+      #keysInline .keysZoneCard.is-selected .keysZoneCols,
+      #keysInline .keysZoneCard.is-selected .keysZoneRow {
+        grid-template-columns:minmax(0,1fr) 58px 58px;
+        gap:6px;
+      }
+      @media (min-width:1061px) and (max-width:1350px) {
+        #keysInline .keysGrid { gap:8px; }
+        #keysInline .keysZoneCard { padding:7px; }
+        #keysInline .keysZoneCard.is-compact .keysZoneBody,
+        #keysInline .keysZoneCard.is-selected .keysZoneBody { padding:8px 5px; }
+        #keysInline .keysZoneCard.is-compact .keysZoneCols,
+        #keysInline .keysZoneCard.is-compact .keysZoneRow {
+          grid-template-columns:minmax(0,1fr) 52px; gap:4px;
         }
+        #keysInline .keysZoneHead h4 { font-size:12px; }
+      }
+      @media (max-width:1060px) {
         #keysInline .keysZoneCard {
           flex: 1 1 calc(50% - 6px);
         }
@@ -1290,6 +1301,7 @@
   }
 
   function fmtCoins(n) {
+    if (!Number.isFinite(n)) return t("ui.missingQuote","Missing");
     const formatter = getNumberShared()?.formatCoinsShort;
     if (typeof formatter === "function") return formatter(n, { invalidText: "-" });
     if (n == null || !Number.isFinite(n)) return "-";
@@ -1302,7 +1314,7 @@
     if (n == null || !Number.isFinite(n)) return "-";
     const roundedWhole = Math.round(n);
     if (Math.abs(n - roundedWhole) < 0.0001) return roundedWhole.toLocaleString();
-    return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return n.toLocaleString(undefined, { maximumFractionDigits: 5 });
   }
 
   function parseCompactNumberValue(raw) {
@@ -1572,6 +1584,14 @@
     return extractAskBidFromMarketJson(market, itemHrid);
   }
 
+  function recipeQuote(recipe, ingredient, market, options) {
+    const id = ingredient.itemHrid;
+    const overrideRaw = id === COIN_HRID ? "" : getFragmentOverrideRaw(recipe.uiKey, id, options.overridesMap);
+    const override = parseCompactNumberValue(overrideRaw);
+    const quote = Number.isFinite(override) ? {ask:override, bid:override} : ingredientPrice(id, market);
+    return { ...quote, overrideRaw, hasOverride:Number.isFinite(override) };
+  }
+
   function ingredientArtisanMultiplier(itemHrid, options = {}) {
     // Artisan/Guzzling savings apply to the full crafting recipe, including coin costs.
     return artisanTeaMaterialMultiplier(options);
@@ -1589,10 +1609,15 @@
       : t("ui.chestKeys", "Chest keys");
   }
 
-  function keyModeToggleLabel(currentType) {
-    return normalizeKeyType(currentType) === KEY_TYPE_ENTRY
-      ? keyTypeLabel(KEY_TYPE_CHEST)
-      : keyTypeLabel(KEY_TYPE_ENTRY);
+  function keyTypeBarHtml() {
+    const current = ensureCalcState().selectedType;
+    const buttons = [KEY_TYPE_CHEST, KEY_TYPE_ENTRY].map(type => {
+      const active = type === current;
+      return `<button type="button" class="keysSegBtn${active ? " is-active" : ""}"
+        data-key-type="${type}" aria-pressed="${active}">${escHtml(keyTypeLabel(type))}</button>`;
+    });
+    return `<div class="keysTypeBar"><div id="keysTypeBtn" class="keysSeg" role="group"
+      aria-label="${escAttr(t("ui.keysChestCalc", "Key cost planner"))}">${buttons.join("")}</div></div>`;
   }
 
   function plannerTargetLabel(keyType) {
@@ -1644,7 +1669,7 @@
     const keyLabel = compactKeyName(recipe.keyName, recipe.prefix);
 
     const fragRows = recipe.fragments.map((f) => {
-      const p = ingredientPrice(f.itemHrid, market);
+      const p = recipeQuote(recipe, f, market, state);
       const unitCount = ingredientUnitCount(recipe, f, state);
       const askTotal = Number.isFinite(p.ask) ? (p.ask * unitCount) : null;
       const bidTotal = Number.isFinite(p.bid) ? (p.bid * unitCount) : null;
@@ -1668,17 +1693,7 @@
       : t("ui.instantCraft", "Instant Craft");
     const craftCostLabelHtml = artisanEnabled
       ? `${teaIconHtml}<span class="keysZoneName">${escHtml(t("ui.artisanCost", "Artisan Cost"))}</span>`
-      : isSelected
-        ? `
-            ${teaIcon ? `<img src="${escAttr(teaIcon)}" alt="" class="ico keysZoneMuted" loading="lazy" onerror="this.style.display='none'">` : ""}
-            <span class="keysZoneName keysZoneDeprecated keysZoneMuted">${escHtml(t("ui.artisan", "Artisan"))}</span>
-            <span class="keysZoneName keysZoneNameCurrent">${escHtml(t("ui.craft", "Craft"))}</span>
-            <span class="keysZoneName">${escHtml(t("ui.cost", "Cost"))}</span>
-          `
-        : `
-            ${teaIcon ? `<img src="${escAttr(teaIcon)}" alt="" class="ico keysZoneMuted" loading="lazy" onerror="this.style.display='none'">` : ""}
-            <span class="keysZoneName keysZoneNameCurrent">${escHtml(t("ui.craft", "Craft"))}</span>
-          `;
+      : `<span class="keysZoneName">${escHtml(t("ui.craft","Craft"))} ${escHtml(t("ui.cost","Cost"))}</span>`;
 
     const fragHtml = fragRows.map((f) => {
       const icon = iconPath(f.itemHrid);
@@ -1819,17 +1834,15 @@
     if (!hasBudgetMode && !targetKeyCount) return null;
 
     const fragmentsBase = recipe.fragments.map((fragment) => {
-      const price = ingredientPrice(fragment.itemHrid, market);
-      const overrideRaw = getFragmentOverrideRaw(recipe.uiKey, fragment.itemHrid, options.overridesMap);
-      const overrideValue = parseCompactNumberValue(overrideRaw);
-      const unitPrice = Number.isFinite(overrideValue) ? overrideValue : (useBid ? price.bid : price.ask);
+      const {ask, bid, overrideRaw, hasOverride} = recipeQuote(recipe, fragment, market, options);
+      const unitPrice = useBid ? bid : ask;
       const countPerCraft = fragment.count * ingredientArtisanMultiplier(fragment.itemHrid, options);
       return {
         ...fragment,
         countPerCraft,
         unitPrice,
         overrideRaw,
-        hasOverride: Number.isFinite(overrideValue),
+        hasOverride,
       };
     });
 
@@ -1854,7 +1867,8 @@
     }
 
     const fragments = fragmentsBase.map((fragment) => {
-      const totalCount = roundToTenths(craftsNeeded * fragment.countPerCraft);
+      // Only format quantities after costing. Pouch reductions can have five decimals.
+      const totalCount = craftsNeeded * fragment.countPerCraft;
       const totalCost = Number.isFinite(fragment.unitPrice) ? (fragment.unitPrice * totalCount) : null;
       return {
         ...fragment,
@@ -1886,17 +1900,19 @@
     return byDungeon && typeof byDungeon === "object" ? Object.keys(byDungeon).length : 0;
   }
 
-  function computeImportedPriceForRecipe(recipe, market, options = {}) {
+  function computeImportedPriceForRecipe(recipe, market, options, missingIngredients) {
     if (!recipe || !market) return null;
     const useBid = normalizeBuyMode(options.buyMode) === BUY_MODE_ORDER;
     let total = 0;
     for (const fragment of (recipe.fragments || [])) {
-      const quote = ingredientPrice(fragment.itemHrid, market);
-      const overrideRaw = getFragmentOverrideRaw(recipe.uiKey, fragment.itemHrid, options.overridesMap);
-      const overrideValue = parseCompactNumberValue(overrideRaw);
-      const unitPrice = Number.isFinite(overrideValue) ? overrideValue : (useBid ? quote.bid : quote.ask);
+      const quote = recipeQuote(recipe, fragment, market, options);
+      const unitPrice = useBid ? quote.bid : quote.ask;
       const unitCount = ingredientUnitCount(recipe, fragment, options);
-      if (!Number.isFinite(unitPrice) || !Number.isFinite(unitCount)) return null;
+      if (!Number.isFinite(unitPrice) || !Number.isFinite(unitCount)) {
+        missingIngredients.add(fragment.itemHrid);
+        total = NaN;
+        continue;
+      }
       total += unitPrice * unitCount;
     }
     return Number.isFinite(total) ? total : null;
@@ -1912,8 +1928,9 @@
     const chestRecipes = Array.isArray(recipesByType.chestRecipes) ? recipesByType.chestRecipes : [];
     const entryRecipe = entryRecipes.find((recipe) => recipe?.uiKey === uiKey) || null;
     const chestRecipe = chestRecipes.find((recipe) => recipe?.uiKey === uiKey) || null;
-    const entryPrice = computeImportedPriceForRecipe(entryRecipe, market, state);
-    const chestKeyPrice = computeImportedPriceForRecipe(chestRecipe, market, state);
+    const missingIngredients = new Set();
+    const entryPrice = computeImportedPriceForRecipe(entryRecipe, market, state, missingIngredients);
+    const chestKeyPrice = computeImportedPriceForRecipe(chestRecipe, market, state, missingIngredients);
     let errorMessage = "";
     if (!uiKey) {
       errorMessage = t("ui.noDungeonSelected", "No dungeon selected.");
@@ -1936,6 +1953,7 @@
       overrideCount: countFragmentOverridesForDungeon(uiKey, state.overridesMap),
       entryPrice,
       chestKeyPrice,
+      missingIngredients: [...missingIngredients],
       errorMessage,
     };
   }
@@ -2215,6 +2233,8 @@
     if (totalCostEl) {
       if (!estimate) {
         totalCostEl.textContent = "-";
+      } else if (estimate.totalCost == null) {
+        totalCostEl.textContent = t("ui.missingQuote", "Missing");
       } else if (artisanEstimate && estimate.mode === "bank") {
         totalCostEl.innerHTML = `
           <span
@@ -2420,6 +2440,7 @@
       const parsed = parseCompactNumberValue(target.value);
       const nextRaw = Number.isFinite(parsed) ? String(target.value || "").trim() : "";
       setFragmentOverrideRaw(recipe.uiKey, hrid, nextRaw);
+      refreshZoneCardGrid(panel, recipes, market);
       updateCalculator(panel, recipe, market);
     });
   }
@@ -2455,17 +2476,30 @@
     if (!payload) return false;
 
     const nextTargetRaw = payload.targetCount ? String(payload.targetCount) : getRecipeTargetRaw(payload.uiKey, payload.selectedType);
+    // Replace both recipe targets and exit budget mode in one state update.
+    const state = ensureCalcState();
+    const targetRawMap = { ...state.targetRawMap };
+    const bankRawMap = { ...state.bankRawMap };
+    for (const [type, count] of [[KEY_TYPE_CHEST, payload.chestCount], [KEY_TYPE_ENTRY, payload.entryCount]]) {
+      const target = type === payload.selectedType ? nextTargetRaw : count;
+      if (target > 0) {
+        const key = recipeTargetMapKey(payload.uiKey, type);
+        targetRawMap[key] = String(target);
+        delete bankRawMap[key];
+      }
+    }
     setCalcState({
       expanded: true,
       selectedType: payload.selectedType,
+      targetRaw: nextTargetRaw,
+      targetRawMap,
+      bankRawMap,
       plannerImport: {
         ...payload,
         targetCount: parsePositiveInteger(nextTargetRaw) || payload.targetCount || null,
       },
     });
-    setRecipeTargetRaw(payload.uiKey, nextTargetRaw, payload.selectedType);
-
-    if (payload.uiKey) selectDungeon(payload.uiKey);
+    if (payload.uiKey !== getSelectedDungeonKey()) selectDungeon(payload.uiKey);
 
     const toggle = document.getElementById("keysToggle");
     if (toggle && !toggle.checked) {
@@ -2526,29 +2560,15 @@
   }
 
   function plannerShellHtml(selectedRecipe) {
-    const selectedType = normalizeKeyType(ensureCalcState().selectedType);
-    const toggleText = keyModeToggleLabel(selectedType);
     const sourceLabel = apiSourceLabel();
     const refreshTitle = tf("ui.refreshApiPricesTip", "Refresh {source} API prices", { source: sourceLabel });
     return `
       ${calculatorPanelHtml(selectedRecipe)}
       <div class="keysFoot">
         <span class="refreshAge" id="keysRefreshAge">-</span>
-        <button class="miniBtn" type="button" id="keysTypeBtn" aria-label="${escAttr(toggleText)}" title="${escAttr(toggleText)}">${escHtml(toggleText)}</button>
         <button class="miniBtn" type="button" id="keysRefreshBtn" title="${escAttr(refreshTitle)}" aria-label="${escAttr(refreshTitle)}">${escHtml(t("ui.refreshPrices", "Refresh prices"))}</button>
       </div>
     `;
-  }
-
-  function updateZoneCardSelection(panel, selectedDungeonKey) {
-    if (!panel) return;
-    panel.querySelectorAll("[data-keys-zone]").forEach((btn) => {
-      const uiKey = String(btn.getAttribute("data-keys-zone") || "").trim();
-      const isSelected = !!uiKey && uiKey === String(selectedDungeonKey || "").trim();
-      btn.classList.toggle("is-selected", isSelected);
-      btn.classList.toggle("is-compact", !isSelected);
-      btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
-    });
   }
 
   function bindZoneCardButtons(panel, recipes, market) {
@@ -2556,11 +2576,10 @@
     panel.querySelectorAll("[data-keys-zone]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const uiKey = String(btn.getAttribute("data-keys-zone") || "").trim();
-        if (!uiKey || uiKey === getSelectedDungeonKey()) return;
-        updateZoneCardSelection(panel, uiKey);
-        const nextRecipe = recipes.find((recipe) => recipe.uiKey === uiKey) || null;
-        renderPlannerShell(panel, nextRecipe, recipes, market);
-        selectDungeon(uiKey);
+        if (!uiKey) return;
+        if (!ensureCalcState().expanded) setCalcState({ expanded: true });
+        if (uiKey !== getSelectedDungeonKey()) selectDungeon(uiKey);
+        else syncCalculatorButtonState(panel);
       });
     });
   }
@@ -2586,8 +2605,6 @@
     startAgeTimer(ageSpan, getActiveApiSource());
     const refreshBtn = plannerShell.querySelector("#keysRefreshBtn");
     bindKeysRefreshButton(refreshBtn);
-    const typeBtn = plannerShell.querySelector("#keysTypeBtn");
-    bindKeyTypeButton(typeBtn, selectedRecipe);
     if (selectedRecipe) {
       updateCalculator(panel, selectedRecipe, market);
       bindCalculatorControls(panel, selectedRecipe, recipes, market);
@@ -2602,16 +2619,16 @@
     } catch (_) { }
   }
 
-  function bindKeyTypeButton(typeBtn, selectedRecipe) {
-    if (!typeBtn) return;
-    typeBtn.addEventListener("click", async () => {
-      const nextType = normalizeKeyType(ensureCalcState().selectedType) === KEY_TYPE_ENTRY ? KEY_TYPE_CHEST : KEY_TYPE_ENTRY;
-      const nextTarget = getRecipeTargetRaw(selectedRecipe, nextType);
-      setCalcState({
-        selectedType: nextType,
-        targetRaw: nextTarget,
+  function bindKeyTypeButtons(panel) {
+    panel.querySelectorAll("[data-key-type]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const selectedType = button.dataset.keyType;
+        if (ensureCalcState().selectedType === selectedType) return;
+        setCalcState({ selectedType, expanded: true,
+          targetRaw: getRecipeTargetRaw(getSelectedDungeonKey(), selectedType) });
+        await render();
+        panel.querySelector('[data-key-type="' + selectedType + '"]')?.focus({preventScroll:true});
       });
-      await render();
     });
   }
 
@@ -2632,6 +2649,7 @@
     });
   }
 
+  let renderVersion = 0;
   async function render() {
     const panel = document.getElementById("keysInline");
     const toggle = document.getElementById("keysToggle");
@@ -2642,17 +2660,20 @@
 
     injectStyleOnce();
 
+    const request = ++renderVersion;
     const { recipes, market } = await loadKeysPanelData();
+    if (request !== renderVersion || !toggle.checked) return;
     const { selectedDungeonKey, selectedRecipe, autoSelected } = resolveKeysSelectedRecipe(recipes);
 
     panel.innerHTML = `
       <div class="keysShell">
+        ${keyTypeBarHtml()}
         ${zoneCardsHtml(recipes, market, selectedDungeonKey)}
         <div class="keysPlannerShell">${plannerShellHtml(selectedRecipe)}</div>
       </div>
     `;
     panel.hidden = false;
-
+    bindKeyTypeButtons(panel);
     bindZoneCardButtons(panel, recipes, market);
     renderPlannerShell(panel, selectedRecipe, recipes, market);
     if (autoSelected && selectedDungeonKey) {
@@ -2700,7 +2721,7 @@
       }
       const recipes = recipeCache?.[normalizeKeyType(ensureCalcState().selectedType)] || [];
       const { selectedDungeonKey, selectedRecipe, autoSelected } = resolveKeysSelectedRecipe(recipes);
-      updateZoneCardSelection(panel, selectedDungeonKey);
+      refreshZoneCardGrid(panel, recipes, getCachedMarketData());
       renderPlannerShell(panel, selectedRecipe, recipes, getCachedMarketData());
       if (autoSelected && selectedDungeonKey) {
         window.setTimeout(() => {

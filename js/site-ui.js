@@ -108,7 +108,7 @@
         "dungeon.panelOpen",
     ]);
     const SHARE_DEFAULT_FOOD = "10m";
-    const SHARE_DUNGEON_KEYS = ["chimerical_den", "sinister_circus", "enchanted_fortress", "pirate_cove"];
+    const SHARE_DUNGEON_KEYS = ["chimerical_den", "sinister_circus", "enchanted_fortress", "pirate_cove", "constellation_temple"];
     const SHARE_DUNGEON_INDEX = new Map(SHARE_DUNGEON_KEYS.map((key, index) => [key, index]));
     // Append new pricing modes to preserve existing packed codes for older shares.
     const SHARE_PRICING_MODES = ["official", "manual", "other", "api", "keyplanner"];
@@ -231,6 +231,7 @@
         "Sinister Circus",
         "Enchanted Fortress",
         "Pirate Cove",
+        "Constellation Temple",
     ];
     let whitelistTerms = new Set(DEFAULT_WHITELIST_TERMS);
     let tempSharedMode = false;
@@ -247,13 +248,26 @@
             "ui.chestKey": "Chest Key",
             "ui.chest": "Chest",
             "ui.refinedChest": "Refined Chest",
-            "ui.drop33": "~33% drop rate",
 
             // dungeons
             "d.chimerical_den": "Chimerical Den",
             "d.sinister_circus": "Sinister Circus",
             "d.enchanted_fortress": "Enchanted Fortress",
             "d.pirate_cove": "Pirate Cove",
+            "d.constellation_temple": "Constellation Temple",
+            "ui.rune": "Purity Rune",
+            "ui.runeDaily": "Avg/day: {qty}",
+            "ui.runeChance": "Base chance: {rate}%",
+            "ui.runePrice": "Price each: {price}",
+            "ui.runeNet": "Net/day: {value}",
+            "ui.runeNone": "No drops at T0",
+            "ui.missingQuote": "Missing",
+            "ui.partialProfit": "Partial estimate",
+            "ui.craftFallback": "Using crafting cost from Keys Planner",
+            "ui.omittedKeys": "Missing key costs excluded. Profit may be overstated",
+            "ui.missingIngredients": "Missing ingredient prices",
+            "ui.keyQuoteFallback": "Key cost estimated using the opposite quote",
+            "ui.omittedLoot": "Loot excluded for missing prices",
 
             // Section labels
             "ui.simOverview": "Calculator Overview",
@@ -497,7 +511,7 @@
             "ui.combatDropScrollHintCompareReady": "{count} scrolls ready. Each tier tooltip shows the best first activation timing.",
             "ui.consumablesDay": "Consumables / day",
             "ui.putNumberHere": "Put your number in here",
-            "ui.removeOnePercentDrops": "Remove 1% drops",
+            "ui.removeOnePercentDrops": "Remove drops below 1%",
             "ui.backEqualsMirror": "Back = Mirror",
             "ui.backSlotEqualsMirror": "Back Slot = Mirror",
             "ui.backSlotDropsEqualMirrorPrice": "Back Slot Drops = Mirror Price",
@@ -509,7 +523,7 @@
             "ui.calculationDependenciesMissing": "Calculation dependencies are not loaded.",
             "ui.calculating": "Calculating...",
             "ui.refreshingPricesAllZones": "Refreshing prices for all zones...",
-            "ui.calculatingTierComparisons": "Calculating 12 tier comparisons...",
+            "ui.calculatingTierComparisons": "Calculating {count} tier comparisons...",
             "ui.apiRefreshUnavailable": "API refresh unavailable.",
             "ui.apiRefreshFailedShort": "API refresh failed.",
             "ui.zone": "Zone",
@@ -641,7 +655,7 @@
             "ui.mooketApiLine": "Mooket API • Player-collected",
             "ui.mooketApiRefreshFailedPrefix": "Mooket API refresh failed:",
             "ui.noApi": "No API",
-            "ui.noMarketPriceMessage": "No market prices available.",
+            "ui.noMarketPriceMessage": "Missing key prices for {items}.",
             "ui.officialApiRefreshFailedPrefix": "Official API refresh failed:",
             "ui.rangeSubInline": "low uses loot @ bid + keys @ ask; high uses loot @ ask + keys @ bid.",
             "ui.refreshPricingApi": "Refresh pricing API",
@@ -714,12 +728,25 @@
             "ui.chestKey": "宝箱钥匙",
             "ui.chest": "宝箱",
             "ui.refinedChest": "精炼宝箱",
-            "ui.drop33": "~33% 掉落率",
 
             "d.chimerical_den": "奇幻巢穴",
             "d.sinister_circus": "阴森马戏团",
             "d.enchanted_fortress": "魔法堡垒",
             "d.pirate_cove": "海盗湾",
+            "d.constellation_temple": "星座神殿",
+            "ui.rune": "纯净符文",
+            "ui.runeDaily": "日均：{qty}",
+            "ui.runeChance": "基础概率：{rate}%",
+            "ui.runePrice": "单价：{price}",
+            "ui.runeNet": "每日净值：{value}",
+            "ui.runeNone": "T0 无掉落",
+            "ui.missingQuote": "缺失",
+            "ui.partialProfit": "部分估算",
+            "ui.craftFallback": "采用钥匙规划器的制作成本",
+            "ui.omittedKeys": "未计入缺价的钥匙成本，利润可能偏高",
+            "ui.missingIngredients": "缺少材料价格",
+            "ui.keyQuoteFallback": "缺少的钥匙报价 → 采用的报价",
+            "ui.omittedLoot": "未计入缺价的掉落物",
 
             "ui.simOverview": "模拟概览",
             "ui.playerInfo": "玩家信息",
@@ -935,7 +962,7 @@
             "ui.combatDropScrollHintCompareReady": "已准备 {count} 张卷轴。每层提示会显示最佳首次开启时机。",
             "ui.consumablesDay": "消耗品 / 天",
             "ui.putNumberHere": "在这里输入数值",
-            "ui.removeOnePercentDrops": "去除 1% 掉落",
+            "ui.removeOnePercentDrops": "去除低于 1% 的掉落",
             "ui.backEqualsMirror": "背部 = 镜子",
             "ui.backSlotEqualsMirror": "背部栏位 = 镜子",
             "ui.backSlotDropsEqualMirrorPrice": "背部掉落 = 镜子价格",
@@ -945,7 +972,7 @@
             "ui.noItemsMatchFilter": "没有符合筛选条件的物品。",
             "ui.calculating": "计算中...",
             "ui.refreshingPricesAllZones": "正在刷新所有区域价格...",
-            "ui.calculatingTierComparisons": "正在计算 12 个层级对比...",
+            "ui.calculatingTierComparisons": "正在计算 {count} 个层级对比...",
             "ui.noValidClearTimes": "未输入有效通关时间。请先输入至少一个层级时间后再计算。",
             "ui.clearedZoneCompareInputs": "已清空区域对比输入。",
             "ui.manualLootOverridesReset": "手动掉落覆盖已重置为市场价格。",
@@ -1110,7 +1137,7 @@
             "ui.mooketApiLine": "Mooket API • 玩家采集",
             "ui.mooketApiRefreshFailedPrefix": "Mooket API 刷新失败：",
             "ui.noApi": "无 API",
-            "ui.noMarketPriceMessage": "当前没有市场价格数据。",
+            "ui.noMarketPriceMessage": "缺少市场价格（{items}）。",
             "ui.officialApiRefreshFailedPrefix": "官方 API 刷新失败：",
             "ui.rangeSubInline": "低值使用掉落买一+钥匙卖一；高值使用掉落卖一+钥匙买一。",
             "ui.refreshPricingApi": "刷新定价 API",
@@ -1183,12 +1210,25 @@
             "ui.chestKey": "寶箱鑰匙",
             "ui.chest": "寶箱",
             "ui.refinedChest": "精煉寶箱",
-            "ui.drop33": "~33% 掉落率",
 
             "d.chimerical_den": "奇幻巢穴",
             "d.sinister_circus": "陰森馬戲團",
             "d.enchanted_fortress": "魔法堡壘",
             "d.pirate_cove": "海盜灣",
+            "d.constellation_temple": "星座神殿",
+            "ui.rune": "純淨符文",
+            "ui.runeDaily": "日均：{qty}",
+            "ui.runeChance": "基礎機率：{rate}%",
+            "ui.runePrice": "單價：{price}",
+            "ui.runeNet": "每日淨值：{value}",
+            "ui.runeNone": "T0 無掉落",
+            "ui.missingQuote": "缺失",
+            "ui.partialProfit": "部分估算",
+            "ui.craftFallback": "採用鑰匙規劃器的製作成本",
+            "ui.omittedKeys": "未計入缺價的鑰匙成本，利潤可能偏高",
+            "ui.missingIngredients": "缺少材料價格",
+            "ui.keyQuoteFallback": "缺少的鑰匙報價 → 採用的報價",
+            "ui.omittedLoot": "未計入缺價的掉落物",
 
             "ui.simOverview": "模擬概覽",
             "ui.playerInfo": "玩家資訊",
@@ -1404,7 +1444,7 @@
             "ui.combatDropScrollHintCompareReady": "已準備 {count} 張卷軸。每層提示會顯示最佳首次啟用時機。",
             "ui.consumablesDay": "消耗品 / 天",
             "ui.putNumberHere": "在此輸入數值",
-            "ui.removeOnePercentDrops": "移除 1% 掉落",
+            "ui.removeOnePercentDrops": "移除低於 1% 的掉落",
             "ui.backEqualsMirror": "背部 = 鏡子",
             "ui.backSlotEqualsMirror": "背部欄位 = 鏡子",
             "ui.backSlotDropsEqualMirrorPrice": "背部掉落 = 鏡子價格",
@@ -1414,7 +1454,7 @@
             "ui.noItemsMatchFilter": "沒有符合篩選條件的物品。",
             "ui.calculating": "計算中...",
             "ui.refreshingPricesAllZones": "正在刷新所有區域價格...",
-            "ui.calculatingTierComparisons": "正在計算 12 個層級比較...",
+            "ui.calculatingTierComparisons": "正在計算 {count} 個層級比較...",
             "ui.noValidClearTimes": "未輸入有效通關時間。請先輸入至少一個層級時間再計算。",
             "ui.clearedZoneCompareInputs": "已清空區域比較輸入。",
             "ui.manualLootOverridesReset": "手動掉落覆蓋已重置為市場價格。",
@@ -1577,7 +1617,7 @@
             "ui.mooketApiLine": "Mooket API • 玩家蒐集",
             "ui.mooketApiRefreshFailedPrefix": "Mooket API 刷新失敗：",
             "ui.noApi": "無 API",
-            "ui.noMarketPriceMessage": "目前沒有市場價格資料。",
+            "ui.noMarketPriceMessage": "缺少市場價格（{items}）。",
             "ui.officialApiRefreshFailedPrefix": "官方 API 刷新失敗：",
             "ui.rangeSubInline": "低值使用掉落買一+鑰匙賣一；高值使用掉落賣一+鑰匙買一。",
             "ui.refreshPricingApi": "刷新定價 API",
@@ -3025,6 +3065,7 @@
                     const value = finiteShareNumber(row.refined);
                     return (value == null || value === 0) ? "" : value;
                 })(),
+                row.runeCount || "", row.rewardTier || "",
             ]);
             return packedRow.length ? packedRow : "";
         });
@@ -3045,6 +3086,10 @@
             if (entryValue != null && entryValue !== 0) row.entry = entryValue;
             if (chestKeyValue != null && chestKeyValue !== 0) row.chestKey = chestKeyValue;
             if (chestValue != null && chestValue !== 0) row.chest = chestValue;
+            if (SHARE_CONTEXT_TIERS.includes(packedRow[5])) {
+                row.rewardTier = packedRow[5];
+                row.runeCount = Math.max(0, finiteShareNumber(packedRow[4]) || 0);
+            }
             if (refinedValue != null && refinedValue !== 0) row.refined = refinedValue;
             if (Object.keys(row).length) out[dungeonKey] = row;
         });
@@ -3863,11 +3908,6 @@
         const reset = document.getElementById("resetBtn");
         if (reset && !reset.dataset.i18n) reset.dataset.i18n = "ui.reset";
 
-        // Refined chest tooltip (if you already use data-tip, you can swap to data-i18n-tip)
-        const refined = document.getElementById("lootRefinedBox");
-        if (refined && refined.dataset.tip && refined.dataset.tip.includes("33%")) {
-            refined.dataset.i18nTip = "ui.drop33";
-        }
     }
 
     function setTextBySelector(selector, str) {
@@ -3949,7 +3989,7 @@
         setTextBySelector('#simpleResultsCard .simpleStatsGrid .simpleStat:nth-child(3) .muted.small', tt("ui.chestKeys", "Chest keys"));
         setTextBySelector('#simpleResultsCard .simpleStatsGrid .simpleStat:nth-child(4) .muted.small', tt("ui.profit", "Profit"));
 
-        setTextBySelector(".optionsTitle > h3", tt("ui.simOverview", "Calculator Overview"));
+        setTextBySelector(".optionsTitle > h3 > span", tt("ui.simOverview", "Calculator Overview"));
         setTextBySelector("#selectionSummary", tt("ui.selectDungeonTier", "Select a dungeon and tier."));
         setTextBySelector('.lootBox[data-loot="entry"] .lootName', tt("ui.entryKey", "Entry Key"));
         setTextBySelector('.lootBox[data-loot="chestKey"] .lootName', tt("ui.chestKey", "Chest Key"));

@@ -6,8 +6,8 @@
   // - Uses js/init_Character_data.js as the single source of truth.
   // - That file is loaded as executable data script: window.InitCharacterData = {...};
   // - Keeps a single in-flight load so parallel callers share one resolution path.
-  const INIT_DATA_SCRIPT_URL = "./js/init_Character_data.js";
-  const CACHE_KEY = "dungeon.init_client_data.cache";
+  const INIT_DATA_SCRIPT_URL = "./js/init_Character_data.js?v=20261223";
+  const CACHE_KEY = "dungeon.init_client_data.cache.v20261223";
   const CACHE_MAX_CHARS = 900000; // Keep localStorage cache bounded to avoid main-thread stalls/quota failures.
   let loadInitDataInFlight = null;
   let initScriptInFlight = null;

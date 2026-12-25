@@ -30,25 +30,10 @@
     "/items/sinister_cape",
     "/items/chimerical_quiver",
   ];
-  const UI_TO_SHORT = {
-    chimerical_den: "chimerical",
-    sinister_circus: "sinister",
-    enchanted_fortress: "enchanted",
-    pirate_cove: "pirate",
-  };
-  const CHESTS = {
-    chimerical: { chest: "/items/chimerical_chest", refined: "/items/chimerical_refinement_chest" },
-    sinister: { chest: "/items/sinister_chest", refined: "/items/sinister_refinement_chest" },
-    enchanted: { chest: "/items/enchanted_chest", refined: "/items/enchanted_refinement_chest" },
-    pirate: { chest: "/items/pirate_chest", refined: "/items/pirate_refinement_chest" },
-  };
+  const UI_TO_SHORT = window.DungeonMetaShared.shortNames;
+  const CHESTS = window.DungeonMetaShared.chests;
   const LARGE_CHEST_HRID = "/items/large_treasure_chest";
-  const FALLBACK_ZONES = [
-    { key: "chimerical_den", title: "Chimerical Den", icon: "./assets/Svg/Chimerical_den.svg", accent: "#34d399" },
-    { key: "sinister_circus", title: "Sinister Circus", icon: "./assets/Svg/Sinister_circus.svg", accent: "#f472b6" },
-    { key: "enchanted_fortress", title: "Enchanted Fortress", icon: "./assets/Svg/Enchanted_fortress.svg", accent: "#a78bfa" },
-    { key: "pirate_cove", title: "Pirate Cove", icon: "./assets/Svg/Pirate_cove.svg", accent: "#fb923c" },
-  ];
+  const FALLBACK_ZONES = window.DungeonMetaShared.zones;
 
   let state = loadState();
   let calcRunToken = 0;
@@ -493,7 +478,7 @@
       #zoneCompareInline { width:100%!important; border:0!important; background:transparent!important; box-shadow:none!important; padding:0!important; border-radius:0!important; }
       body.zone-compare-active .cardStage,
       body.zone-compare-active #selectionBar { display:none !important; }
-      #zoneCompareInline .zcGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; max-width:1100px; margin:0 auto; justify-content:center; }
+      #zoneCompareInline .zcGrid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; max-width:var(--maxw); margin:0 auto; justify-content:center; }
       #zoneCompareInline .zcCard { border:1px solid rgba(255,255,255,.12); border-radius:16px; background:rgba(0,0,0,.18); padding:10px; }
       #zoneCompareInline .zcHead { display:grid; grid-template-columns:24px 1fr; align-items:center; gap:8px; margin-bottom:8px; }
       #zoneCompareInline .zcHead img { width:24px; height:24px; object-fit:contain; }
@@ -553,13 +538,14 @@
         text-shadow: 0 0 10px color-mix(in srgb, #7ab8ff 22%, transparent);
       }
       #zoneCompareInline .zcInfoTip {
+        display:none;
         position:absolute;
-        inset-inline-start:50%;
+        inset-inline-start:calc(50% + var(--tip-offset, 0px));
         bottom:calc(100% + 10px);
         transform:translateX(-50%) translateY(8px);
         width:max-content;
-        min-width:250px;
-        max-width:420px;
+        min-width:min(250px, 90vw);
+        max-width:min(420px, 90vw);
         white-space:pre-line;
         padding:10px 12px;
         border-radius:14px;
@@ -582,7 +568,7 @@
       #zoneCompareInline .zcInfoTip::after {
         content:"";
         position:absolute;
-        inset-inline-start:50%;
+        inset-inline-start:calc(50% - var(--tip-offset, 0px));
         top:100%;
         transform:translateX(-50%);
         border:7px solid transparent;
@@ -591,6 +577,7 @@
       #zoneCompareInline .zcInfo.has-tip:hover .zcInfoTip,
       #zoneCompareInline .zcInfo.has-tip:focus-visible .zcInfoTip,
       #zoneCompareInline .zcInfo.has-tip.is-open .zcInfoTip {
+        display:block;
         opacity:1;
         visibility:visible;
         transform:translateX(-50%) translateY(0);
@@ -701,7 +688,7 @@
       #zoneCompareInline .zcStatus { margin-top:8px; }
       #zoneCompareInline .zcStatus.zcError { color:#ef4444; }
       #zoneCompareInline .lootOverrideSection {
-        max-width:1100px;
+        max-width:var(--maxw);
         margin:14px auto 0;
         background:
           linear-gradient(180deg, rgba(255,255,255,.035) 0%, rgba(255,255,255,.015) 100%);
@@ -717,7 +704,7 @@
       #zoneCompareInline .lootOverrideList { max-height:260px; }
       #zoneCompareInline .zcWarn { color:#f59e0b; }
       #zoneCompareInline .zcWarnWrap {
-        max-width:1100px;
+        max-width:var(--maxw);
         margin:8px auto 0;
         border:1px solid rgba(239,68,68,.38);
         border-radius:10px;
@@ -753,12 +740,19 @@
         padding:0 10px 10px;
       }
       @media (max-width:1280px) {
-        #zoneCompareInline .zcGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        #zoneCompareInline .zcGrid { gap:8px; }
+        #zoneCompareInline .zcCard { padding:7px; min-width:0; }
+        #zoneCompareInline .zcTierRow { grid-template-columns:minmax(0,1fr) 76px; gap:4px; }
+        #zoneCompareInline .zcTierInputWrap { grid-template-columns:26px minmax(0,62px);gap:4px; }
+        #zoneCompareInline .zcTierInput { min-width:0; padding:5px 2px; }
+        #zoneCompareInline .zcLine { flex-wrap:wrap;gap:2px; }
+        #zoneCompareInline .zcRange { margin-left:auto; }
         #zoneCompareInline .zcPill { grid-template-columns:1fr; border-radius:22px; }
         #zoneCompareInline .zcControlsGroup { width:100%; }
         #zoneCompareInline .zcInputRail { width:100%; max-width:none; }
         #zoneCompareInline .zcAct { justify-content:flex-end; }
       }
+      @media (max-width:1060px) { #zoneCompareInline .zcGrid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
       @media (max-width:760px) {
         #zoneCompareInline .zcGrid { grid-template-columns:1fr; }
         #zoneCompareInline .zcPill { grid-template-columns:1fr; border-radius:16px; }
@@ -903,7 +897,7 @@
                 <span class="modeTglBox" aria-hidden="true">
                   <svg width="12" height="10" viewBox="0 0 12 10"><polyline points="1.5 6 4.5 9 10.5 1"></polyline></svg>
                 </span>
-                <span class="modeTglText">${t("ui.removeOnePercentDrops", "Remove 1% drops")}</span>
+                <span class="modeTglText">${t("ui.removeOnePercentDrops", "Remove drops below 1%")}</span>
               </label>
             </div>
             <div class="zcCheckWrap">
@@ -1292,6 +1286,19 @@
     if (!root || root.dataset.zcInfoTipsBound === "1") return;
     root.dataset.zcInfoTipsBound = "1";
 
+    const placeTip = (event) => {
+      const btn = event.target.closest?.(".zcInfo.has-tip");
+      if (!btn) return;
+      const box = btn.getBoundingClientRect();
+      const center = box.left + box.width / 2;
+      const width = document.documentElement.clientWidth;
+      const pad = Math.min(width / 2, Math.min(210, innerWidth * 0.45) + 8);
+      const target = Math.max(pad, Math.min(center, width - pad));
+      btn.style.setProperty("--tip-offset", (target - center) + "px");
+    };
+    root.addEventListener("pointerover", placeTip);
+    root.addEventListener("focusin", placeTip);
+
     root.addEventListener("click", (event) => {
       const btn = event.target instanceof Element ? event.target.closest(".zcInfo") : null;
       if (btn && root.contains(btn)) {
@@ -1306,6 +1313,7 @@
           return;
         }
         const nextOpen = !btn.classList.contains("is-open");
+        if (nextOpen) placeTip(event);
         closeOpenInfoTips(root, nextOpen ? btn : null);
         btn.classList.toggle("is-open", nextOpen);
         btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
@@ -1465,7 +1473,7 @@
     }
 
     wrap.hidden = false;
-    body.textContent = arr.map((w, i) => `${i + 1}. ${w}`).join("\n");
+    body.textContent = arr.join("\n\n");
     const expanded = !!apiWarningsOpen;
     toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
     body.hidden = !expanded;
@@ -1477,11 +1485,6 @@
       Number.isFinite(prices.entryBid) && prices.entryBid >= 0 &&
       Number.isFinite(prices.chestKeyAsk) && prices.chestKeyAsk >= 0 &&
       Number.isFinite(prices.chestKeyBid) && prices.chestKeyBid >= 0;
-  }
-
-  function isBadMarketSide(v) {
-    const n = Number(v);
-    return !Number.isFinite(n) || n < 0;
   }
 
   function labelForHrid(hrid) {
@@ -1519,33 +1522,6 @@
     toast.textContent = msg;
     document.body.appendChild(toast);
     window.setTimeout(() => { toast.remove(); }, 3400);
-  }
-
-  async function collectMissingApiPriceItems(zoneKey, marketData, effectiveOverrides = null) {
-    const evApi = window.DungeonChestEV || null;
-    if (!evApi || typeof evApi.getEvRelevantHrids !== "function") return [];
-    let hrids = [];
-    try {
-      hrids = await evApi.getEvRelevantHrids(zoneKey, marketData);
-    } catch (_) {
-      return [];
-    }
-    const missing = [];
-    for (const hrid of hrids || []) {
-      const id = String(hrid || "").toLowerCase();
-      if (!id) continue;
-      if (id === "/items/coin") continue;
-      if (id.endsWith("_token")) continue;
-      const ov = getCustomLootOverrideValue(effectiveOverrides?.[hrid]);
-      if (Number.isFinite(ov) && ov >= 0) continue;
-      const row = marketData?.[hrid] || null;
-      const ask = row?.a ?? row?.ask;
-      const bid = row?.b ?? row?.bid;
-      if (isBadMarketSide(ask) || isBadMarketSide(bid)) {
-        missing.push(hrid);
-      }
-    }
-    return missing;
   }
 
   function extractAskBid(market, hrid) {
@@ -1677,7 +1653,7 @@
           <div class="lootOverrideName" title="${escAttr(r.name)}">${escText(r.name)}</div>
           <div class="lootOverrideInputWrap">
             <button class="lootOverrideAskBtn tipHost" type="button" data-tip="${escAttr(t("ui.lockAskPriceTip", "Lock to\nAsk price"))}" title="" aria-label="${escAttr(t("ui.lockAskPrice", "Lock to Ask price"))}" aria-pressed="${isAskLocked ? "true" : "false"}"><span class="lootOverrideAskGlyph" aria-hidden="true"></span></button>
-            <input type="text" inputmode="decimal" placeholder="${escAttr(isAskLocked ? (askText || t("ui.ask", "Ask")) : (r.placeholder || "-"))}" value="${escAttr(isAskLocked ? askText : (hasCustom ? fmtCoins(custom) : ""))}" ${isAskLocked ? "disabled" : ""} aria-label="${escAttr(tf("ui.manualPriceAria", "{item} manual price", { item: r.name }))}" />
+            <input type="text" inputmode="decimal" placeholder="${escAttr(isAskLocked ? (askText || t("ui.ask", "Ask")) : (r.placeholder || "-"))}" value="${escAttr(isAskLocked ? askText : (hasCustom ? String(custom) : ""))}" ${isAskLocked ? "disabled" : ""} aria-label="${escAttr(tf("ui.manualPriceAria", "{item} manual price", { item: r.name }))}" />
           </div>
           <button class="lootOverrideResetOne tipHost" data-tip="${t("ui.reset", "Reset")}" title="" aria-label="${t("ui.reset", "Reset")}">R</button>
         </div>
@@ -1713,11 +1689,13 @@
         rowEl.classList.remove("isInvalid", "isDefault");
         rowEl.classList.add("isCustom");
         state.manualOverrides[hrid] = { mode: "Custom", price: Math.round(n) };
-        input.value = fmtCoins(n);
+        input.value = String(Math.round(n));
         persistState({ emitLootOverrides: true });
       };
 
       if (askBtn) {
+        askBtn.disabled = getLootOverrideMode(state.manualOverrides?.[hrid]) !== "Ask" && !readOptionalPositiveNumber(rowEl.dataset.askPrice);
+        if (askBtn.disabled) askBtn.dataset.tip = t("ui.missingQuote", "Missing");
         askBtn.addEventListener("click", (e) => {
           e.preventDefault();
           const rowAskPrice = readOptionalPositiveNumber(rowEl.getAttribute("data-ask-price"));
@@ -1781,33 +1759,6 @@
     return out;
   }
 
-  async function lowDropOverrides(shortKey) {
-    if (!state.lowDrop) return {};
-    const raw = window.OpenableLootRaw || null;
-    if (!raw?.ready) return {};
-    const set = CHESTS[shortKey];
-    if (!set) return {};
-    await raw.ready();
-
-    const out = {};
-    const add = (hrid) => { if (hrid) out[hrid] = 0; };
-    const chance = (r) => Number.isFinite(Number(r?.chance)) ? Number(r.chance) : 0;
-
-    const chestRows = raw.getDirectDetailRows(set.chest) || [];
-    const refRows = raw.getDirectDetailRows(set.refined) || [];
-    chestRows.forEach((r) => { if (chance(r) < 0.01) add(r.itemHrid); });
-    refRows.forEach((r) => { if (chance(r) < 0.01) add(r.itemHrid); });
-
-    const large = chestRows.find((r) => String(r?.itemHrid || "") === LARGE_CHEST_HRID);
-    const pLarge = chance(large);
-    if (pLarge > 0) {
-      if (pLarge < 0.01) add(LARGE_CHEST_HRID);
-      const nested = raw.getDirectDetailRows(LARGE_CHEST_HRID) || [];
-      nested.forEach((r) => { if ((pLarge * chance(r)) < 0.01) add(r.itemHrid); });
-    }
-    return out;
-  }
-
   async function refreshZone(zoneKey, source) {
     const api = window.DungeonAPI || null;
     if (!api?.refreshPricesForDungeon) return { ok: false, error: t("ui.apiRefreshUnavailable", "API refresh unavailable.") };
@@ -1828,21 +1779,12 @@
     if (!api || !evApi?.computeDungeonChestEV) return { error: t("ui.calcModulesNotReady", "Calculation modules are not ready.") };
 
     const warnings = [];
-    let prices = null;
-    if (state.keyPlannerImport) {
-      const imported = await getKeyPricingImportShared()?.ensureImportedPricing?.(zone.key, { apiSource: source });
-      prices = imported || null;
-      if (!prices?.ok || !hasPriceSet(prices)) {
-        warnings.push(`${zone.title}: ${prices?.errorMessage || t("ui.keysImportMissingMessage", "Keys planner pricing is unavailable. Check Keys tab settings and prices.")}`);
-        return { error: t("ui.missingKeyPrices", "Missing key prices."), warnings };
-      }
-    } else {
-      prices = api.getKeyPricesAB?.(zone.key, source) || null;
-    }
-    if (!hasPriceSet(prices)) {
-      warnings.push(`${zone.title}: ${t("ui.keyPricesMissing", "key prices are missing or -1.")}`);
-      return { error: t("ui.missingKeyPrices", "Missing key prices."), warnings };
-    }
+    const rawPrices = state.keyPlannerImport
+      ? await getKeyPricingImportShared()?.ensureImportedPricing?.(zone.key, { apiSource: source })
+      : await window.DungeonPricingStateShared.withCraftCosts(zone.key, api.getKeyPricesAB?.(zone.key, source), source);
+    const pricing = window.DungeonPricingStateShared;
+    const keys = pricing.estimateKeyPrices(zone.key, rawPrices, true);
+    const prices = keys.prices;
     const market = api.getMarketSlim?.(zone.key, source) || null;
     if (!market) {
       warnings.push(`${zone.title}: ${t("ui.marketSnapshotMissing", "market snapshot is missing.")}`);
@@ -1850,26 +1792,18 @@
     }
 
     try {
-      const low = await lowDropOverrides(zone.short);
       const backslotPolicy = buildBackslotPolicyOverrides(market, warnings, zone.title);
-      const policyOverrides = mergeOverrides(low, backslotPolicy);
-      const overrides = mergeOverrides(policyOverrides, baseOverrides);
-      const evBid = await evApi.computeDungeonChestEV({ dungeonKey: zone.key, marketData: market, side: "bid", priceOverrides: overrides });
-      const evAsk = await evApi.computeDungeonChestEV({ dungeonKey: zone.key, marketData: market, side: "ask", priceOverrides: overrides });
+      const overrides = mergeOverrides(backslotPolicy, baseOverrides);
+      const evBid = await evApi.computeDungeonChestEV({ dungeonKey: zone.key, marketData: market, side: "bid", priceOverrides: overrides, removeLowDrops: state.lowDrop });
+      const evAsk = await evApi.computeDungeonChestEV({ dungeonKey: zone.key, marketData: market, side: "ask", priceOverrides: overrides, removeLowDrops: state.lowDrop });
 
-      let missingApiItems = await collectMissingApiPriceItems(zone.key, market, overrides);
-      const cowbellEachBid = Number(evBid?.cowbellEachValue);
-      const cowbellEachAsk = Number(evAsk?.cowbellEachValue);
-      if ((Number.isFinite(cowbellEachBid) && cowbellEachBid > 0) || (Number.isFinite(cowbellEachAsk) && cowbellEachAsk > 0)) {
-        missingApiItems = missingApiItems.filter((h) => String(h || "").toLowerCase() !== "/items/cowbell");
-      }
-      if (missingApiItems.length) {
-        const shown = missingApiItems.slice(0, 2).map(labelForHrid).join(", ");
-        const extra = missingApiItems.length > 2
-          ? tf("ui.moreCount", " +{count} more", { count: missingApiItems.length - 2 })
-          : "";
-        warnings.push(`${zone.title}: ${tf("ui.apiPriceMissingList", "API price missing/-1 for {items}{extra}.", { items: shown, extra })}`);
-      }
+      // Chest ranges use both sides. Tier totals use bids and only the rewards earned.
+      const hasRunes = ["T1", "T2"].some(tier => parseMinutes(state.minutes?.[zone.key]?.[tier] || "").ok);
+      const notes = pricing.profitNotes(keys, evBid, evAsk, { refined: true, rune: hasRunes });
+      if (notes.length) warnings.push("* " + zone.title + " — " + notes.join("\n"));
+      const normalPartial = pricing.profitNotes(keys, evBid, evAsk, {}).length > 0;
+      const refinedPartial = [rawPrices?.chestKeyAsk, rawPrices?.chestKeyBid].some(v => !Number.isFinite(v) || v < 0)
+        || [evBid, evAsk].some(ev => ev.refinedValuedVia === "unpriced");
 
       const chestEvLow = Math.min(Number(evBid?.chestEv), Number(evAsk?.chestEv));
       const chestEvHigh = Math.max(Number(evBid?.chestEv), Number(evAsk?.chestEv));
@@ -1879,8 +1813,8 @@
       const entryCostHigh = Math.max(prices.entryAsk, prices.entryBid);
       const chestKeyCostLow = Math.min(prices.chestKeyAsk, prices.chestKeyBid);
       const chestKeyCostHigh = Math.max(prices.chestKeyAsk, prices.chestKeyBid);
-      const nLow = (chestEvLow * (1 - tRate)) - chestKeyCostHigh - entryCostHigh;
-      const nHigh = (chestEvHigh * (1 - tRate)) - chestKeyCostLow - entryCostLow;
+      const nLow = (chestEvLow * (1 - tRate)) + evBid.chestCoins * tRate - chestKeyCostHigh - entryCostHigh;
+      const nHigh = (chestEvHigh * (1 - tRate)) + evBid.chestCoins * tRate - chestKeyCostLow - entryCostLow;
       const rLow = (refinedEvLow * (1 - tRate)) - chestKeyCostHigh;
       const rHigh = (refinedEvHigh * (1 - tRate)) - chestKeyCostLow;
       if (![nLow, nHigh, rLow, rHigh].every(Number.isFinite)) {
@@ -1891,6 +1825,8 @@
       return {
         error: "",
         warnings,
+        normalPartial, refinedPartial,
+        standardKeys: pricing.estimateKeyPrices(zone.key, rawPrices, false),
         prices,
         evBid,
         evAsk,
@@ -1898,7 +1834,7 @@
         nHigh,
         rLow,
         rHigh,
-        lowCount: Object.keys(low).length,
+        lowCount: evBid.filteredRows,
       };
     } catch (_) {
       warnings.push(`${zone.title}: ${t("ui.evCalculationFailed", "EV calculation failed.")}`);
@@ -1921,9 +1857,9 @@
       return;
     }
     nLowEl.textContent = fmtCoins(z.nLow);
-    nHighEl.textContent = fmtCoins(z.nHigh);
+    nHighEl.textContent = fmtCoins(z.nHigh) + (z.normalPartial ? "*" : "");
     rLowEl.textContent = fmtCoins(z.rLow);
-    rHighEl.textContent = fmtCoins(z.rHigh);
+    rHighEl.textContent = fmtCoins(z.rHigh) + (z.refinedPartial ? "*" : "");
 
     setAfterKeySideColor(nLowEl, z.nLow, anchors);
     setAfterKeySideColor(nHighEl, z.nHigh, anchors);
@@ -1933,7 +1869,7 @@
 
   function applyZoneTiers(zone, z, tRate, foodPerDay) {
     const calc = window.DungeonCalculations || null;
-    if (!calc || z?.error) return 0;
+    if (!calc) return 0;
     let count = 0;
     for (const tier of TIERS) {
       const pEl = byId(`zcProfit-${zone.key}-${tier}`);
@@ -1949,9 +1885,11 @@
 
       const parsed = parseMinutes(state.minutes?.[zone.key]?.[tier] || "");
       if (!parsed.ok) continue;
+      if (z?.error) { pEl.textContent = t("ui.missingQuote","Missing"); continue; }
 
       const combatDropScrollCount = state.scrollEnabled ? Math.max(1, Number(state.scrollCount) || 1) : 0;
       const sim = calc.computeLootCountsFor24h({
+        dungeonKey: zone.key,
         clearMinutes: parsed.num,
         buffTier: state.buff,
         tierKey: tier,
@@ -1960,6 +1898,8 @@
       const range = calc.computeChestCenteredProfitRangeAfterTaxAndFood({
         chestCount: sim.chest,
         refinedCount: sim.refined,
+        runeCount: sim.runeCount, runeBid: z.evBid?.runePrice, runeAsk: z.evAsk?.runePrice,
+        chestCoins: z.evBid?.chestCoins,
         chestEvBid: z.evBid?.chestEv,
         chestEvAsk: z.evAsk?.chestEv,
         refinedEvBid: z.evBid?.refinedChestEv,
@@ -1974,6 +1914,8 @@
       const point = calc.computeChestCenteredProfitPointAfterTaxAndFood({
         chestCount: sim.chest,
         refinedCount: sim.refined,
+        runeCount: sim.runeCount, runePrice: z.evBid?.runePrice,
+        chestCoins: z.evBid?.chestCoins,
         chestEv: z.evBid?.chestEv,
         refinedEv: z.evBid?.refinedChestEv,
         entryPrice: z.prices.entryBid,
@@ -1984,7 +1926,10 @@
 
       const profit = Number(point?.profit);
       if (Number.isFinite(profit)) {
-        pEl.textContent = `${fmtCoins(profit)}`;
+        const notes = window.DungeonPricingStateShared.profitNotes(z.standardKeys, z.evBid, null, {
+          refined: sim.refined > 0, rune: sim.runeCount > 0,
+        });
+        pEl.textContent = fmtCoins(profit) + (notes.length ? "*" : "");
         pEl.dataset.profit = String(profit);
       }
       const normalTotalLow = Number(sim.chest || 0) * Number(z.nLow);
@@ -1996,15 +1941,15 @@
       const profitLow = Number(range?.profitLow);
       const profitHigh = Number(range?.profitHigh);
       const tipSource = getActiveApiSource();
-      const entrySavingsLine = state.keyPlannerImport
+      const entrySavingsLine = state.keyPlannerImport && !z.standardKeys.notes.length
         ? formatDailySavingsSegment(
           t("ui.entryKey", "Entry Key"),
-          Number(z.prices?.entryBid),
+          Number(z.prices.entryBid),
           getApiBuySidePrice(zone.key, tipSource, "entry"),
           Number(sim.entry || 0)
         )
         : "";
-      const chestSavingsLine = state.keyPlannerImport
+      const chestSavingsLine = state.keyPlannerImport && !z.standardKeys.notes.length
         ? formatDailySavingsSegment(
           t("ui.chestKey", "Chest Key"),
           Number(z.prices?.chestKeyBid),
@@ -2021,6 +1966,12 @@
           entry: Number(sim.entry || 0).toLocaleString(),
           chestKeys: Number(sim.chestKey || 0).toLocaleString(),
         }),
+        sim.runeCount ? [
+          t("ui.rune","Purity Rune"),
+          tf("ui.runeDaily","Avg/day: {qty}", {qty: Number(sim.runeCount.toFixed(2)) || "<0.01"}),
+          tf("ui.runeNet","Net/day: {value}", {value: z.evBid?.runePrice == null
+            ? t("ui.missingQuote","Missing") : fmtCoins(sim.runeCount * z.evBid.runePrice * (1-tRate))})
+        ].join(" · ") : "",
         tf("ui.tipChestsRefined", "Chests: {chests} | Refined: {refined}", {
           chests: Number(sim.chest || 0).toLocaleString(),
           refined: Number(sim.refined || 0).toLocaleString(),
@@ -2109,7 +2060,7 @@
       }
       if (token !== calcRunToken) return;
 
-      setStatus(t("ui.calculatingTierComparisons", "Calculating 12 tier comparisons..."));
+      setStatus(tf("ui.calculatingTierComparisons", "Calculating {count} tier comparisons...", {count: zones.length * TIERS.length}));
       const sharedLootState = syncLocalLootOverrideState();
       const baseOverrides = sharedLootState.manualLoot ? (sharedLootState.manualOverrides || null) : null;
 
@@ -2140,14 +2091,15 @@
       applyProfitScaleAndBest(zones);
 
       const uniqueWarnings = Array.from(new Set(warnings.map((x) => asText(x).trim()).filter(Boolean)));
+      if (!apiWarnings.length && uniqueWarnings.length) apiWarningsOpen = true;
       renderApiWarnings(uniqueWarnings);
       const firstWarn = uniqueWarnings.length
         ? tf("ui.apiPriceWarningPrefix", "API price warning: {warning}", { warning: uniqueWarnings[0] })
         : "";
-      if (uniqueWarnings.length) showWarningPop(firstWarn);
+      if (uniqueWarnings.length && !uniqueWarnings[0].startsWith("* ")) showWarningPop(firstWarn);
 
       if (tierCount <= 0) {
-        if (uniqueWarnings.length) {
+        if (uniqueWarnings.length && !uniqueWarnings[0].startsWith("* ")) {
           setStatus(`${firstWarn} ${t("ui.addTierMinutesThenCalc", "Add one or more tier minutes, then Calculate.")}`, true);
         } else {
           setStatus(t("ui.noValidClearTimes", "No valid clear times entered. Add one or more tier minutes, then Calculate."), true);
@@ -2314,7 +2266,7 @@
         persistState();
       };
       const commitNormalized = () => {
-        const normalized = normalizeFoodInput(food.value);
+        const normalized = getNumberShared().committedFood(food.value);
         state.food = normalized;
         if (String(food.value || "").trim() !== normalized) food.value = normalized;
         persistState();

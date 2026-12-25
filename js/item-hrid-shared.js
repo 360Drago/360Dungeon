@@ -8,6 +8,8 @@
     if (typeof itemHrid !== "string") return null;
     const m = itemHrid.match(/^\/items\/([^/]+)$/);
     if (!m) return null;
+    const file = window.InitCharacterData?.itemDetailMap?.[itemHrid]?.icon;
+    if (file) return file;
     const id = m[1];
     return id.length ? (id[0].toUpperCase() + id.slice(1) + ".svg") : null;
   }

@@ -55,9 +55,13 @@
     return cleaned;
   }
 
-  function parseFoodPerDay(input) {
+  function committedFood(input) {
     const normalized = normalizeFoodPerDayInput(input);
-    return parseCompactNumber(normalized);
+    return Number.isFinite(parseCompactNumber(normalized)) ? normalized : "10m";
+  }
+
+  function parseFoodPerDay(input) {
+    return parseCompactNumber(committedFood(input));
   }
 
   function formatCoinsCompact(v) {
@@ -99,6 +103,7 @@
     parseCompactNumber,
     normalizeFoodPerDayInput,
     parseFoodPerDay,
+    committedFood,
     formatCoinsCompact,
     formatCoinsShort,
     formatWholeNumber,

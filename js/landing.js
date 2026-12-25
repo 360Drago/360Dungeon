@@ -128,7 +128,6 @@
   const quickStartHint = document.getElementById("quickStartHint");
   const resetBtn = document.getElementById("resetBtn");
   const optionsHeader = document.querySelector(".optionsHeader");
-  const optionsRight = optionsHeader?.querySelector(".optionsRight") || null;
 
   // Status stack
   const statusDungeon = document.getElementById("statusDungeon");
@@ -201,7 +200,6 @@
 
   const simplePricingLine = document.getElementById("simplePricingLine");
   const simpleOfficialRefreshBtn = document.getElementById("simpleOfficialRefreshBtn");
-  const overviewLoot = document.getElementById("overviewLoot");
 
   const simpleResultsCard = document.getElementById("simpleResultsCard");
   const simpleEntryKeys = document.getElementById("simpleEntryKeys");
@@ -338,6 +336,7 @@
 
   // Dungeon-specific walker sprite pool
   const WALKER_SVGS = {
+    constellation_temple: ["./assets/Svg/orions_star.svg"],
     sinister_circus: ["./assets/Svg/Deranged_jester.svg"],
     enchanted_fortress: [
       "./assets/Svg/Enchanted_king.svg",
@@ -348,12 +347,8 @@
   };
 
   // Marketplace HRIDs for the entry key + chest key (used by official & mooket APIs)
-  const MARKET_HRIDS = {
-    chimerical_den: { entry: "/items/chimerical_entry_key", chestKey: "/items/chimerical_chest_key" },
-    enchanted_fortress: { entry: "/items/enchanted_entry_key", chestKey: "/items/enchanted_chest_key" },
-    pirate_cove: { entry: "/items/pirate_entry_key", chestKey: "/items/pirate_chest_key" },
-    sinister_circus: { entry: "/items/sinister_entry_key", chestKey: "/items/sinister_chest_key" },
-  };
+  const MARKET_HRIDS = Object.fromEntries(window.DungeonMetaShared.uiKeys.map(key =>
+    [key, window.DungeonMetaShared.marketHridsForUiKey(key)]));
 
   function marketHridsForDungeon(dungeonKey) {
     const shared = getDungeonMetaShared();
@@ -542,8 +537,8 @@
 
     if (mirrorEnabled) {
       const mirrorRow = marketSlim?.[MIRROR_OF_PROTECTION_HRID] || null;
-      const bid = Number(mirrorRow?.b);
-      const ask = Number(mirrorRow?.a);
+      const bid = mirrorRow?.b;
+      const ask = mirrorRow?.a;
       const mirrorPrice = (Number.isFinite(bid) && bid >= 0)
         ? bid
         : ((Number.isFinite(ask) && ask >= 0) ? ask : NaN);
@@ -703,7 +698,7 @@
     const e = slim?.[hrid];
     if (!e) return null;
     if (typeof e.b === "number" && e.b > 0) return e.b;
-    if (typeof e.a === "number" && e.a > 0) return e.a;
+
     return null;
   }
 
@@ -953,6 +948,13 @@
     if (!apiSourceTag || apiSourceTag.hidden) return false;
     if (isApiSourceFooterInlineMode()) return false;
     return !!withOverlayMeasurement(apiSourceTag, { hiddenClassName: "is-hidden", includeTransparent: true }, ({ rect }) => {
+      // Small toggles can lie between the sampled points on wide panels.
+      const controls = document.querySelectorAll(".lootOverrideSection, .zcPill, .optionsHeader, .panelToggle, .simpleResults, .keysGrid, .keysCalcPanel");
+      for (const control of controls) {
+        const box = control.getBoundingClientRect();
+        if (box.width && box.height && box.left < rect.right && box.right > rect.left &&
+            box.top < rect.bottom && box.bottom > rect.top) return true;
+      }
       const inset = 4;
       const left = Math.max(0, rect.left + inset);
       const right = Math.min(window.innerWidth - 1, rect.right - inset);
@@ -1218,26 +1220,6 @@
     updateApiSourceFooter();
   }
 
-  function getMissingMarketPriceItems(prices) {
-    if (!prices || typeof prices !== "object") return [];
-    const missing = [];
-    const entryMissing = prices.entryAsk === -1 || prices.entryBid === -1;
-    const chestMissing = prices.chestKeyAsk === -1 || prices.chestKeyBid === -1;
-    if (entryMissing) missing.push(i18nT("ui.entryKey", "Entry Key"));
-    if (chestMissing) missing.push(i18nT("ui.chestKey", "Chest Key"));
-    return missing;
-  }
-
-  function buildMissingMarketPriceMessage(items) {
-    if (!items || !items.length) return "";
-    const list = items.join(` ${i18nT("ui.and", "and")} `);
-    return i18nF(
-      "ui.noMarketPriceMessage",
-      "No market price for {items}. Please manually enter it in Advanced > Key price override.",
-      { items: list }
-    );
-  }
-
   function normalizeApiSourceFromLabel(sourceLabel) {
     return sourceLabel === "mooket" ? "other" : "official";
   }
@@ -1248,24 +1230,6 @@
     } catch (_) { }
   }
 
-  function ensureProfitWarningBubble(boxEl) {
-    if (!boxEl) return null;
-    let bubble = boxEl.querySelector(".profitWarningBubble");
-    if (bubble) return bubble;
-    bubble = document.createElement("div");
-    bubble.className = "profitWarningBubble";
-    bubble.setAttribute("aria-live", "polite");
-    boxEl.appendChild(bubble);
-    return bubble;
-  }
-
-  function setProfitWarning(boxEl, message) {
-    const bubble = ensureProfitWarningBubble(boxEl);
-    if (!bubble) return;
-    const text = String(message || "").trim();
-    bubble.textContent = text;
-    bubble.classList.toggle("show", !!text);
-  }
   // ===== Loot icon mapping (update ITEMS_BASE if your folder name differs) =====
   const ITEMS_BASE = "./assets/Svg/";
 
@@ -1288,10 +1252,7 @@
   }
 
   function dungeonIconPath(dungeonKey) {
-    const prefix = dungeonIconPrefix(dungeonKey);
-    if (!prefix) return "";
-    const suffix = String(dungeonKey).split("_").slice(1).join("_");
-    return `${ICONS_BASE}${prefix}_${suffix}.svg`;
+    return window.DungeonMetaShared.zones.find(z => z.key === dungeonKey)?.icon || "";
   }
 
   function setResultIcons(dungeonKey, dungeonIconEl, entryKeyIconEl, chestKeyIconEl) {
@@ -1307,7 +1268,7 @@
   }
 
   function iconPath(prefix, suffix) {
-    return `${ITEMS_BASE}${prefix}_${suffix}.svg`;
+    return window.DungeonItemHridShared.iconPathFromHrid("/items/" + prefix.toLowerCase() + "_" + suffix);
   }
 
   function loadLootCounts() {
@@ -1325,7 +1286,15 @@
     if (!all[dungeonKey]) {
       all[dungeonKey] = { entry: 0, chestKey: 0, chest: 0, refined: 0 };
     }
-    return all[dungeonKey];
+    if (dungeonKey !== selectedDungeon || !selectedTier) return all[dungeonKey];
+    // Saved chest totals are rounded and may belong to a different tier.
+    const player = getPlayerParsed();
+    return Calc.computeLootCountsFor24h({
+      dungeonKey, tierKey: selectedTier,
+      clearMinutes: player.ctOk ? player.ctNum : 0,
+      buffTier: player.buffNum,
+      combatDropScrollCount: advancedMode ? getAdvancedCombatDropScrollCount() : 0,
+    });
   }
   function fmtGold(n) {
     const formatter = getNumberShared()?.formatWholeNumber;
@@ -1347,10 +1316,13 @@
   }
 
   function computeProfitFromEvAndPrices({ chestCount, refinedCount, evBid, evAsk, prices, foodPerDay }) {
+    const runeCount = getLootForDungeon(selectedDungeon).runeCount || 0;
     const taxRate = Calc.getDefaultTaxRate();
     const { profitLow, profitHigh } = Calc.computeChestCenteredProfitRangeAfterTaxAndFood({
       chestCount,
       refinedCount,
+      runeCount, runeBid:evBid?.runePrice, runeAsk:evAsk?.runePrice,
+      chestCoins: evBid?.chestCoins,
       chestEvBid: evBid?.chestEv,
       chestEvAsk: evAsk?.chestEv,
       refinedEvBid: evBid?.refinedChestEv,
@@ -1366,6 +1338,8 @@
     const bidBidPoint = Calc.computeChestCenteredProfitPointAfterTaxAndFood({
       chestCount,
       refinedCount,
+      runeCount, runePrice:evBid?.runePrice,
+      chestCoins: evBid?.chestCoins,
       chestEv: evBid?.chestEv,
       refinedEv: evBid?.refinedChestEv,
       entryPrice: prices.entryBid,
@@ -1382,9 +1356,6 @@
   if (!Calc) console.error("[landing.js] Missing window.DungeonCalculations. Add js/calculations.js before landing.js");
   let quickKeySavingsEnsureToken = 0;
   let quickKeySavingsEnsureKey = "";
-  let quickKeySavingsPositionRaf = 0;
-  let quickKeySavingsPositionRafLate = 0;
-  let quickKeySavingsResizeObserver = null;
 
   function normalizeModelFromSource(source) {
     const shared = getPricingStateShared();
@@ -1474,18 +1445,20 @@
     const data = getLootForDungeon(dungeonKey);
     const prices = getActiveKeyPrices(dungeonKey); // returns { entry, chestKey }
 
-    const entryEach = prices?.entry ?? null;
-    const chestEach = prices?.chestKey ?? null;
+    const plan = prices?.entry == null || prices?.chestKey == null
+      ? getCachedKeyPlannerImport(dungeonKey, { apiSource: activeApiSource }) : null;
+    const entryEach = prices?.entry ?? plan?.entryPrice ?? null;
+    const chestEach = prices?.chestKey ?? plan?.chestKeyPrice ?? null;
 
     if (typeof lootEntryEach !== "undefined" && lootEntryEach) {
-      lootEntryEach.textContent = fmtCoins(entryEach);
+      lootEntryEach.textContent = entryEach == null ? i18nT("ui.missingQuote","Missing") : fmtCoins(entryEach);
     }
     if (typeof lootEntryTotal !== "undefined" && lootEntryTotal) {
       lootEntryTotal.textContent = (entryEach == null) ? "-" : fmtCoins(entryEach * (data.entry || 0));
     }
 
     if (typeof lootChestKeyEach !== "undefined" && lootChestKeyEach) {
-      lootChestKeyEach.textContent = fmtCoins(chestEach);
+      lootChestKeyEach.textContent = chestEach == null ? i18nT("ui.missingQuote","Missing") : fmtCoins(chestEach);
     }
     if (typeof lootChestKeyTotal !== "undefined" && lootChestKeyTotal) {
       lootChestKeyTotal.textContent = (chestEach == null) ? "-" : fmtCoins(chestEach * (data.chestKey || 0));
@@ -1600,7 +1573,7 @@
     if (!overviewKeySavingsInfoBtn) return false;
     const active = isKeyPlannerModel(pricingModel);
     if (active) {
-      const positionHost = optionsHeader || overviewLoot;
+      const positionHost = optionsHeader.querySelector("h3");
       if (positionHost && overviewKeySavingsInfoBtn.parentElement !== positionHost) {
         positionHost.appendChild(overviewKeySavingsInfoBtn);
       }
@@ -1625,70 +1598,6 @@
       overviewKeySavingsInfoBtn.style.visibility = "hidden";
     }
     return active;
-  }
-
-  function updateQuickKeySavingsPosition() {
-    if (!overviewKeySavingsInfoBtn || !lootRefinedBox || !optionsHeader) return;
-    if (overviewKeySavingsInfoBtn.hidden) {
-      overviewKeySavingsInfoBtn.style.removeProperty("left");
-      overviewKeySavingsInfoBtn.style.removeProperty("top");
-      overviewKeySavingsInfoBtn.style.removeProperty("right");
-      overviewKeySavingsInfoBtn.style.visibility = "hidden";
-      return;
-    }
-    const headerRect = optionsHeader.getBoundingClientRect();
-    const refinedRect = lootRefinedBox.getBoundingClientRect();
-    const rightRect = optionsRight?.getBoundingClientRect() || null;
-    const buttonWidth = overviewKeySavingsInfoBtn.offsetWidth || 18;
-    const gap = 8;
-    const desiredLeft = (refinedRect.right - headerRect.left) + gap;
-    const maxLeft = rightRect
-      ? (rightRect.left - headerRect.left) - buttonWidth - gap
-      : desiredLeft;
-    const resolvedLeft = Math.max(
-      refinedRect.left - headerRect.left,
-      Math.min(desiredLeft, maxLeft)
-    );
-    const resolvedTop = Math.max(0, (refinedRect.top - headerRect.top) + 6);
-    overviewKeySavingsInfoBtn.style.left = `${Math.round(resolvedLeft)}px`;
-    overviewKeySavingsInfoBtn.style.top = `${Math.round(resolvedTop)}px`;
-    overviewKeySavingsInfoBtn.style.removeProperty("right");
-    overviewKeySavingsInfoBtn.style.visibility = "visible";
-  }
-
-  function scheduleQuickKeySavingsPosition() {
-    if (!overviewKeySavingsInfoBtn) return;
-    if (quickKeySavingsPositionRaf) {
-      window.cancelAnimationFrame(quickKeySavingsPositionRaf);
-    }
-    if (quickKeySavingsPositionRafLate) {
-      window.cancelAnimationFrame(quickKeySavingsPositionRafLate);
-    }
-    quickKeySavingsPositionRaf = window.requestAnimationFrame(() => {
-      quickKeySavingsPositionRaf = 0;
-      updateQuickKeySavingsPosition();
-      quickKeySavingsPositionRafLate = window.requestAnimationFrame(() => {
-        quickKeySavingsPositionRafLate = 0;
-        updateQuickKeySavingsPosition();
-      });
-    });
-  }
-
-  function bindQuickKeySavingsPositionWatchers() {
-    if (typeof ResizeObserver === "function" && !quickKeySavingsResizeObserver) {
-      quickKeySavingsResizeObserver = new ResizeObserver(() => {
-        scheduleQuickKeySavingsPosition();
-      });
-      [optionsHeader, overviewLoot, lootRefinedBox, optionsRight, selectionSummary].forEach((el) => {
-        if (el) quickKeySavingsResizeObserver.observe(el);
-      });
-    }
-    if (document.fonts?.ready && typeof document.fonts.ready.then === "function") {
-      document.fonts.ready.then(() => {
-        scheduleQuickKeySavingsPosition();
-      }).catch(() => { });
-    }
-    window.addEventListener("load", scheduleQuickKeySavingsPosition, { once: true });
   }
 
   function maybeEnsureQuickKeySavingsData(dungeonKey = selectedDungeon, apiSource = activeApiSource) {
@@ -1732,8 +1641,6 @@
 
   function updateQuickKeySavingsTooltips(dungeonKey = selectedDungeon) {
     if (!syncQuickKeySavingsVisibility()) return;
-    updateQuickKeySavingsPosition();
-    scheduleQuickKeySavingsPosition();
     maybeEnsureQuickKeySavingsData(dungeonKey, activeApiSource);
     const html = buildQuickKeySavingsTooltipHtml(dungeonKey, activeApiSource);
     setQuickKeySavingsTooltip(overviewKeySavingsInfoBtn, html);
@@ -1805,6 +1712,26 @@
 
 
 
+  function runeDaily(count) {
+    const qty = count > 0 && count < 0.005 ? "<0.01" : Number(count.toFixed(2)).toString();
+    return i18nF("ui.runeDaily", "Avg/day: {qty}", { qty });
+  }
+
+  function runePriceText(price) {
+    return i18nF("ui.runePrice", "Price each: {price}", {
+      price: Number.isFinite(price) ? fmtCoins(price) : i18nT("ui.missingQuote","Missing")
+    });
+  }
+
+  function renderRuneOverview(data, rates, price) {
+    const qty = document.getElementById("runeQty");
+    qty.closest(".lootBox").classList.toggle("is-disabled", !rates.rune);
+    qty.textContent = rates.rune ? runeDaily(data.runeCount || 0) : i18nT("ui.runeNone","No drops at T0");
+    document.getElementById("runeChance").textContent = rates.rune
+      ? i18nF("ui.runeChance","Base chance: {rate}%", { rate: Number((rates.rune * 100).toFixed(2)) }) : "";
+    document.getElementById("runeValue").textContent = rates.rune ? runePriceText(price) : "";
+  }
+
   function updateLootOverview() {
     if (!selectedDungeon) return;
 
@@ -1818,7 +1745,7 @@
     if (lootRefinedIcon) lootRefinedIcon.src = iconPath(prefix, "refinement_chest");
 
     // Update quantities (stored totals)
-    const data = getLootForDungeon(selectedDungeon);
+    const data = selectedTier ? getLootForDungeon(selectedDungeon) : {};
     if (lootEntryQty) lootEntryQty.textContent = String(data.entry || 0);
     if (lootChestKeyQty) lootChestKeyQty.textContent = String(data.chestKey || 0);
     if (lootChestQty) lootChestQty.textContent = String(data.chest || 0);
@@ -1827,17 +1754,19 @@
       updateEachAndTotalsForDungeon(selectedDungeon);
     }
 
-    // Grey out refined chest on T0
+    // Use the active dungeon’s base probabilities.
     const refinedDisabled = (selectedTier === "T0");
-    const refinedDashed = (selectedTier === "T1");
+    const rates = Calc.rewardRates(selectedDungeon, selectedTier);
+    const refinedDashed = rates.refined > 0 && rates.refined < 1;
+    renderRuneOverview(data, rates, getMarketSlimForSelected()?.["/items/purity_rune"]?.b);
 
     if (lootRefinedBox) {
       lootRefinedBox.classList.toggle("is-disabled", refinedDisabled);
       lootRefinedBox.classList.toggle("is-dashed", refinedDashed);
 
-      // Tooltip: only on T1
+      // Show the rate for any probabilistic tier.
       if (refinedDashed && !refinedDisabled) {
-        lootRefinedBox.dataset.tip = i18nT("ui.drop33", "~33% drop rate");
+        lootRefinedBox.dataset.tip = Math.round(rates.refined * 100) + "%";
       } else {
         lootRefinedBox.dataset.tip = "";
       }
@@ -2137,7 +2066,11 @@
   }
 
   function assertUsableMarketPayload(json, marketData) {
-    if (isRecordObject(json) && isRecordObject(marketData)) return;
+    if (isRecordObject(json) && isRecordObject(marketData) && Object.keys(marketData).some(id => {
+      if (!id.startsWith("/items/")) return false;
+      const { ask, bid } = extractAskBidFromMarketJson(json, id);
+      return ask != null || bid != null;
+    })) return;
     throw new Error(i18nT("ui.invalidApiPayload", "Invalid API payload."));
   }
 
@@ -2427,7 +2360,7 @@
     if (runsEl) runsEl.textContent = "-";
     if (subEl && typeof subText === "string") subEl.textContent = subText;
     if (profitBoxEl) profitBoxEl.dataset.tip = "";
-    setProfitWarning(profitBoxEl, "");
+    resultsCardEl?.querySelector(".runeSummary")?.remove();
     setProfitTintFromLow(NaN, profitBoxEl);
   }
 
@@ -2992,6 +2925,7 @@
   }
 
   function savePlayerInputsAndSummaries() {
+    if (advResultsCard) advResultsCard.hidden = true;
     validateAndSavePlayerInputs();
     updateAllSummaries();
   }
@@ -3252,6 +3186,7 @@
       combatDropScrollCountInput.select?.();
     });
     combatDropScrollCountInput.addEventListener("input", () => {
+      if (advResultsCard) advResultsCard.hidden = true;
       const draft = normalizeCombatDropScrollDraft(combatDropScrollCountInput.value || "");
       sharedCombatDropScroll = normalizeCombatDropScrollSaved({
         combatDropScrollEnabled: draft.enabled,
@@ -3465,13 +3400,7 @@
         hrids,
       });
 
-      const hasValidPrices = (refreshShared && typeof refreshShared.hasValidKeyPrices === "function")
-        ? refreshShared.hasValidKeyPrices(entry, chestKey)
-        : (Number.isFinite(entry) && Number.isFinite(chestKey));
-      if (!hasValidPrices) {
-        throw new Error(i18nT("ui.missingKeyPriceData", "Missing price data for selected dungeon keys."));
-      }
-
+      // A valid response can contain loot prices even when both keys are unlisted.
       const snapshot = (refreshShared && typeof refreshShared.buildRefreshSnapshot === "function")
         ? refreshShared.buildRefreshSnapshot({
           entry,
@@ -3694,7 +3623,7 @@
       setApiSourceLoadState(stateSource, { status: "loading", error: "" });
       const { json, usedProxy } = await cfg.fetchJson();
       const sourceTimestamp = normalizeApiPayloadTimestamp(json?.timestamp);
-      const changed = !previousPayloadTs || !sourceTimestamp || sourceTimestamp !== previousPayloadTs;
+      const changed = window.DungeonMetaShared.uiKeys.some(key => cfg.getSaved()?.[key]?.gameVersion !== window.InitCharacterData.gameVersion) || !previousPayloadTs || !sourceTimestamp || sourceTimestamp !== previousPayloadTs;
       if (!changed) {
         saveRefreshTimestamp(apiSourceRefreshStorageKey(normalizedSource), now);
         updateVisibleApiRefreshStamp(normalizedSource, now, usedProxy);
@@ -3770,10 +3699,8 @@
     });
   }
   bindQuickKeySavingsInfoTips();
-  bindQuickKeySavingsPositionWatchers();
   syncQuickKeySavingsVisibility();
   updateQuickKeySavingsTooltips();
-  window.addEventListener("resize", scheduleQuickKeySavingsPosition);
 
   function tickTimers() {
     const ts = activeApiSource === "other"
@@ -4129,6 +4056,9 @@
 
   function applyEvToUI(ev) {
     if (!lootChestEv || !lootTokenValue) return;
+    if (selectedDungeon && selectedTier && ev) {
+      renderRuneOverview(getLootForDungeon(selectedDungeon), Calc.rewardRates(selectedDungeon, selectedTier), ev.runePrice);
+    }
     if (!ev || typeof ev.chestEv !== "number") {
       lootChestEv.textContent = "-";
       lootTokenValue.textContent = "-";
@@ -4136,11 +4066,12 @@
       return;
     }
 
-    lootChestEv.textContent = fmtCoins(ev.chestEv);
+    const missing = i18nT("ui.missingQuote","Missing");
+    lootChestEv.textContent = !ev.chestEv && ev.missingItems?.length ? missing : fmtCoins(ev.chestEv);
     const best = ev.bestConversion?.item ? ` (best: ${ev.bestConversion.item})` : "";
-    lootTokenValue.textContent = fmtCoins(ev.tokenValue) + best;
+    lootTokenValue.textContent = ev.tokenValue > 0 ? fmtCoins(ev.tokenValue) + best : missing;
     if (lootRefinedChestEv) {
-      lootRefinedChestEv.textContent = (typeof ev.refinedChestEv === "number") ? fmtCoins(ev.refinedChestEv) : "-";
+      lootRefinedChestEv.textContent = ev.refinedValuedVia === "unpriced" ? missing : fmtCoins(ev.refinedChestEv);
     }
   }
 
@@ -4279,14 +4210,14 @@
       } else if (isCustom) {
         row.classList.add("isCustom");
         const v = (typeof overrideVal === "number") ? overrideVal : (overrideVal.price || 0);
-        input.value = Number.isFinite(v) ? fmtCoins(v) : '';
+        input.value = Number.isFinite(v) ? String(v) : '';
         input.disabled = false;
       } else {
         row.classList.add("isDefault");
         input.value = "";
         const def = readOptionalNonNegativePrice(item?.defaultPrice)
           ?? ((typeof hrid === "string") ? getDefaultUnitPrice(hrid) : null);
-        if (typeof def === "number") input.placeholder = fmtCoins(def);
+        input.placeholder = Number.isFinite(def) ? fmtCoins(def) : i18nT("ui.missingQuote","Missing");
       }
 
       const inputWrap = document.createElement("div");
@@ -4296,6 +4227,8 @@
       askBtn.type = "button";
       askBtn.className = "lootOverrideAskBtn tipHost";
       askBtn.dataset.tip = i18nT("ui.lockAskPriceTip", "Lock to\nAsk price");
+      askBtn.disabled = !isAskLocked && askPrice == null;
+      if (askBtn.disabled) askBtn.dataset.tip = i18nT("ui.missingQuote", "Missing");
       askBtn.title = "";
       askBtn.setAttribute("aria-label", i18nT("ui.lockAskPrice", "Lock to Ask price"));
       askBtn.setAttribute("aria-pressed", isAskLocked ? "true" : "false");
@@ -4353,7 +4286,7 @@
           if (ov && typeof ov === 'object') lootPriceOverrides[hrid] = { mode: 'Custom', price: Math.round(n) };
           else lootPriceOverrides[hrid] = Math.round(n);
         }
-        input.value = fmtCoins(n);
+        input.value = String(Math.round(n));
         saveLootPriceOverrides(lootPriceOverrides);
         scheduleOverrideEvRecompute();
       };
@@ -4614,11 +4547,7 @@
     const source = sanitizeApiSource(activeApiSource);
     const savedMap = getSavedByApiSource(source);
     const per = getSavedRecordFromMap(savedMap, dungeonKey);
-    const hasCore =
-      per &&
-      (Number.isFinite(per.entryAsk) || Number.isFinite(per.entryBid) || Number.isFinite(per.entry)) &&
-      (Number.isFinite(per.chestKeyAsk) || Number.isFinite(per.chestKeyBid) || Number.isFinite(per.chestKey)) &&
-      per.marketSlim;
+    const hasCore = per?.marketSlim && per.gameVersion === window.InitCharacterData.gameVersion;
 
     if (!hasCore) {
       try {
@@ -4734,35 +4663,13 @@
     return getOfficialKeyPricesAB(dungeonKey);
   }
 
-  function derivePricesAndMissingState(dungeonKey, model, opts = {}) {
-    if (model === "keyplanner") {
-      const keyImport = opts.keyImport || getCachedKeyPlannerImport(dungeonKey, { apiSource: opts.apiSource || activeApiSource });
-      const prices = getKeyPlannerPricesAB(dungeonKey);
-      const missingPriceItems = keyImport?.ok
-        ? []
-        : [i18nT("ui.entryKey", "Entry Key"), i18nT("ui.chestKey", "Chest Key")];
-      const missingPriceMsg = keyImport?.ok
-        ? ""
-        : String(keyImport?.errorMessage || i18nT("ui.keysImportMissingMessage", "Keys planner pricing is unavailable. Check Keys tab settings and prices."));
-      return { prices, missingPriceItems, missingPriceMsg, keyImport };
-    }
-    const apiSource = sanitizeApiSource(opts.apiSource || activeApiSource);
-    const prices = opts.useActiveApi
-      ? getApiSourceKeyPricesAB(dungeonKey, apiSource)
-      : getPricesABForModel(dungeonKey, model);
-    const missingPriceItems = getMissingMarketPriceItems(prices);
-    const missingPriceMsg = buildMissingMarketPriceMessage(missingPriceItems);
-    return { prices, missingPriceItems, missingPriceMsg };
-  }
-
-
   async function getApiSourceEvCached(dungeonKey, side, apiSource = activeApiSource) {
     const source = sanitizeApiSource(apiSource);
     const perMap = getSavedByApiSource(source);
     const per = getSavedRecordFromMap(perMap, dungeonKey);
     const key = (side === "ask") ? "evAsk" : "evBid";
     const existing = per ? per[key] : null;
-    if (existing && (Number.isFinite(existing.chestEv) || Number.isFinite(existing.refinedChestEv))) return existing;
+    if (Number.isFinite(existing?.chestCoins) && (Number.isFinite(existing.chestEv) || Number.isFinite(existing.refinedChestEv))) return existing;
 
     const marketData = per?.marketSlim || null;
     if (!marketData || !window.DungeonChestEV?.computeDungeonChestEV) return null;
@@ -4815,49 +4722,6 @@
     if (chestKeysEl) chestKeysEl.textContent = stats.chestKeys.toLocaleString();
     if (runsEl) runsEl.textContent = String(stats.runs);
     return stats;
-  }
-
-  function applyMissingPriceResultState(opts = {}) {
-    const {
-      missingItems,
-      profitBoxEl,
-      profitDayEl,
-      profitHourEl,
-      resultsCardEl,
-    } = opts;
-    if (!Array.isArray(missingItems) || !missingItems.length) return false;
-    if (profitBoxEl) profitBoxEl.dataset.tip = "";
-    if (profitDayEl) profitDayEl.textContent = i18nT("ui.profitDash", "Profit: -");
-    if (profitHourEl) profitHourEl.textContent = "-";
-    setProfitTintFromLow(NaN, profitBoxEl);
-    if (resultsCardEl) resultsCardEl.hidden = false;
-    return true;
-  }
-
-  function applyMissingPriceWarningAndState(opts = {}) {
-    const {
-      dungeonKey,
-      model,
-      deriveOptions,
-      profitBoxEl,
-      profitDayEl,
-      profitHourEl,
-      resultsCardEl,
-    } = opts;
-    const { prices, missingPriceItems, missingPriceMsg } = derivePricesAndMissingState(
-      dungeonKey,
-      model,
-      deriveOptions
-    );
-    setProfitWarning(profitBoxEl, missingPriceMsg);
-    const isMissing = applyMissingPriceResultState({
-      missingItems: missingPriceItems,
-      profitBoxEl,
-      profitDayEl,
-      profitHourEl,
-      resultsCardEl,
-    });
-    return { prices, missingPriceItems, missingPriceMsg, isMissing };
   }
 
   function isRangeEnabled(opts = {}) {
@@ -4926,6 +4790,7 @@ ${i18nT("ui.netHour", "Net/hour")}: ${fmtC(bidBidProfit / 24)}`;
   }
 
   function applyProfitValueState(opts = {}) {
+    const mark = opts.partial ? "*" : "";
     const {
       rangeOn,
       profitLow,
@@ -4945,13 +4810,13 @@ ${i18nT("ui.netHour", "Net/hour")}: ${fmtC(bidBidProfit / 24)}`;
         if (profitDayEl) {
           profitDayEl.textContent = i18nF("ui.rangePerDay", "{low} - {high} / day", {
             low: formatCoinsCompact(profitLow),
-            high: formatCoinsCompact(profitHigh),
+            high: formatCoinsCompact(profitHigh) + mark,
           });
         }
         if (profitHourEl) {
           profitHourEl.textContent = i18nF("ui.rangePerHour", "{low} - {high} / hour", {
             low: formatCoinsCompact(profitLow / 24),
-            high: formatCoinsCompact(profitHigh / 24),
+            high: formatCoinsCompact(profitHigh / 24) + mark,
           });
         }
         setProfitTintFromLow(profitLow, profitBoxEl);
@@ -4968,12 +4833,12 @@ ${i18nT("ui.netHour", "Net/hour")}: ${fmtC(bidBidProfit / 24)}`;
 
     if (profitDayEl) {
       profitDayEl.textContent = i18nF("ui.valuePerDay", "{value} / day", {
-        value: formatCoinsCompact(bidBidProfit),
+        value: formatCoinsCompact(bidBidProfit) + mark,
       });
     }
     if (profitHourEl) {
       profitHourEl.textContent = i18nF("ui.valuePerHour", "{value} / hour", {
-        value: formatCoinsCompact(bidBidProfit / 24),
+        value: formatCoinsCompact(bidBidProfit / 24) + mark,
       });
     }
     setProfitTintFromLow(bidBidProfit, profitBoxEl);
@@ -5002,6 +4867,7 @@ ${i18nT("ui.netHour", "Net/hour")}: ${fmtC(bidBidProfit / 24)}`;
     });
 
     applyProfitValueState({
+      partial: opts.partial,
       rangeOn,
       profitLow,
       profitHigh,
@@ -5019,7 +4885,7 @@ ${i18nT("ui.netHour", "Net/hour")}: ${fmtC(bidBidProfit / 24)}`;
       savedMap,
     } = opts;
 
-    const hasSlim = !!(savedMap?.[dungeonKey]?.marketSlim);
+    const hasSlim = savedMap?.[dungeonKey]?.gameVersion === window.InitCharacterData.gameVersion;
     if (hasSlim) return;
 
     try {
@@ -5039,20 +4905,20 @@ ${i18nT("ui.netHour", "Net/hour")}: ${fmtC(bidBidProfit / 24)}`;
     let evBid = null;
     let evAsk = null;
 
-    if (marketSlim && window.DungeonChestEV?.computeDungeonChestEV) {
+    if (window.DungeonChestEV?.computeDungeonChestEV) {
       const overrides = getEffectiveLootOverrides(marketSlim);
       try {
-        if (!overrides && record?.evBid) evBid = record.evBid;
+        if (!overrides && Number.isFinite(record?.evBid?.chestCoins)) evBid = record.evBid;
         else evBid = await window.DungeonChestEV.computeDungeonChestEV({
           dungeonKey,
-          marketData: marketSlim,
+          marketData: marketSlim || {},
           side: "bid",
           priceOverrides: overrides
         });
 
         evAsk = await window.DungeonChestEV.computeDungeonChestEV({
           dungeonKey,
-          marketData: marketSlim,
+          marketData: marketSlim || {},
           side: "ask",
           priceOverrides: overrides
         });
@@ -5062,6 +4928,59 @@ ${i18nT("ui.netHour", "Net/hour")}: ${fmtC(bidBidProfit / 24)}`;
     }
 
     return { evBid, evAsk };
+  }
+
+  function showRewards(card, evBid, notes) {
+    const loot = getLootForDungeon(selectedDungeon);
+    const qty = loot.runeCount || 0;
+    const label = i18nT("ui.rune","Purity Rune");
+    renderRuneOverview(loot, Calc.rewardRates(selectedDungeon, selectedTier), evBid?.runePrice);
+    let summary = card.querySelector(".runeSummary");
+    if (!summary) {
+      summary = document.createElement("div");
+      summary.className = "runeSummary";
+      card.append(summary);
+    }
+    summary.hidden = false;
+    const parts = [label, runeDaily(qty), runePriceText(evBid?.runePrice)];
+    if (Number.isFinite(evBid?.runePrice)) {
+      parts.push(i18nF("ui.runeNet","Net/day: {value}", {
+        value: fmtCoins(qty * evBid.runePrice * (1 - Calc.getDefaultTaxRate()))
+      }));
+    }
+    summary.textContent = qty ? parts.join(" · ") : "";
+    if (notes.length) {
+      const warning = document.createElement("div");
+      warning.className = "partialWarning";
+      warning.textContent = notes.join("\n");
+      summary.append(warning);
+    }
+    summary.hidden = !summary.textContent;
+  }
+
+  function renderProfitEstimate({ card, profitBoxEl, profitDayEl, profitHourEl, rawPrices,
+    evBid, evAsk, rangeOn, label, chestCount, refinedCount, foodPerDay }) {
+    const pricing = getPricingStateShared();
+    const keys = pricing.estimateKeyPrices(selectedDungeon, rawPrices, rangeOn);
+    const available = Number.isFinite(evBid?.chestEv) && (!rangeOn || Number.isFinite(evAsk?.chestEv));
+    const notes = pricing.profitNotes(keys, evBid, rangeOn ? evAsk : null, {
+      refined: refinedCount > 0,
+      rune: getLootForDungeon(selectedDungeon).runeCount > 0,
+    });
+    const values = available ? computeProfitFromEvAndPrices({
+      chestCount, refinedCount, evBid, evAsk, prices: keys.prices, foodPerDay,
+    }) : {};
+    applyProfitTipAndValueState({
+      partial: notes.length > 0,
+      ...values, rangeOn, label, foodPerDay, profitBoxEl, profitDayEl, profitHourEl,
+    });
+    if (!available) {
+      notes.unshift(i18nT("ui.missingMarketSnapshot", "Missing market snapshot."));
+    } else if (notes.length) {
+      notes.unshift("* " + i18nT("ui.partialProfit", "Partial estimate"));
+    }
+    showRewards(card, evBid, notes);
+    card.hidden = false;
   }
 
   async function renderSimpleResults() {
@@ -5086,52 +5005,26 @@ ${i18nT("ui.netHour", "Net/hour")}: ${fmtC(bidBidProfit / 24)}`;
       simpleResultsSub.textContent = i18nT("ui.standardSub", "Standard: instant sell @ bid - 4% tax; keys @ bid.");
     }
 
-    await ensureActiveApiSavedForSimple(selectedDungeon);
-
-    const { prices, isMissing } = applyMissingPriceWarningAndState({
-      dungeonKey: selectedDungeon,
-      model: getEffectiveApiSource(),
-      deriveOptions: { useActiveApi: true, apiSource: activeApiSource },
-      profitBoxEl: simpleProfitBox,
-      profitDayEl: simpleProfitDay,
-      profitHourEl: simpleProfitHour,
-      resultsCardEl: simpleResultsCard,
-    });
-    if (isMissing) return;
-
-    const evBid = await getApiSourceEvCached(selectedDungeon, "bid", activeApiSource);
-    const evAsk = await getApiSourceEvCached(selectedDungeon, "ask", activeApiSource);
-
-    const foodPerDay = getFoodPerDayValue();
-    const { profitLow, profitHigh, bidBidProfit } = computeProfitFromEvAndPrices({
-      chestCount,
-      refinedCount,
-      evBid,
-      evAsk,
-      prices,
-      foodPerDay,
-    });
-
+    const zone = selectedDungeon;
+    const source = activeApiSource;
+    const tier = selectedTier;
+    await ensureActiveApiSavedForSimple(zone);
+    const evBid = await getApiSourceEvCached(zone, "bid", source);
+    const evAsk = await getApiSourceEvCached(zone, "ask", source);
+    const quotes = getApiSourceKeyPricesAB(zone, source);
+    const rawPrices = evBid ? await getPricingStateShared().withCraftCosts(zone, quotes, source) : quotes;
+    if (selectedDungeon !== zone || source !== activeApiSource || tier !== selectedTier) return;
     const rangeOn = isRangeEnabled();
     applyResultsSubText(simpleResultsSub, rangeOn);
-    applyProfitTipAndValueState({
-      rangeOn,
-      profitLow,
-      profitHigh,
-      bidBidProfit,
-      foodPerDay,
-      dungeonKey: selectedDungeon,
-      model: "official",
+    renderProfitEstimate({
+      card: simpleResultsCard,
+      rawPrices,
+      chestCount, refinedCount, evBid, evAsk, rangeOn, foodPerDay: getFoodPerDayValue(),
       profitBoxEl: simpleProfitBox,
       profitDayEl: simpleProfitDay,
       profitHourEl: simpleProfitHour,
     });
-
-    simpleResultsCard.hidden = false;
   }
-
-  
-
 
 async function renderAdvancedResults() {
   if (!selectedDungeon) return;
@@ -5163,6 +5056,8 @@ async function renderAdvancedResults() {
   // - Mooket: mooket market
   // - Manual / Keys planner: current footer-selected market for EV, overridden key prices
   const evSource = getEffectiveApiSource(model);
+  const zone = selectedDungeon;
+  const tier = selectedTier;
   const saved = (evSource === "other") ? otherSaved : officialSaved;
 
   // Ensure we have market snapshot if possible
@@ -5172,7 +5067,7 @@ async function renderAdvancedResults() {
     savedMap: saved,
   });
 
-  const record = getSavedRecordFromMap(saved, selectedDungeon);
+  const record = getSavedRecordFromMap(getSavedByApiSource(evSource), selectedDungeon);
   const marketSlim = record?.marketSlim || null;
 
   let keyImport = null;
@@ -5182,47 +5077,21 @@ async function renderAdvancedResults() {
     updateEachAndTotalsForDungeon(selectedDungeon);
   }
 
-  const { prices, isMissing } = applyMissingPriceWarningAndState({
-    dungeonKey: selectedDungeon,
-    model,
-    deriveOptions: keyImport ? { keyImport, apiSource: activeApiSource } : undefined,
-    profitBoxEl: advProfitBox,
-    profitDayEl: advProfitDay,
-    profitHourEl: advProfitHour,
-    resultsCardEl: advResultsCard,
-  });
-  if (isMissing) return;
-
-  const { evBid, evAsk } = await computeAdvancedEvValues({
-    dungeonKey: selectedDungeon,
-    marketSlim,
-    record,
-  });
-
-  const { profitLow, profitHigh, bidBidProfit } = computeProfitFromEvAndPrices({
-    chestCount,
-    refinedCount,
-    evBid,
-    evAsk,
-    prices,
-    foodPerDay,
-  });
-
-  applyProfitTipAndValueState({
-    rangeOn,
-    profitLow,
-    profitHigh,
-    bidBidProfit,
-    foodPerDay,
-    label,
-    dungeonKey: selectedDungeon,
-    model,
+  const { evBid, evAsk } = marketSlim || Object.keys(getActiveLootOverrides() || {}).length
+    ? await computeAdvancedEvValues({ dungeonKey: selectedDungeon, marketSlim, record })
+    : {};
+  const quotes = getPricesABForModel(zone, model);
+  const rawPrices = keyImport || (evBid ? await getPricingStateShared().withCraftCosts(zone, quotes, evSource) : quotes);
+  if (selectedDungeon !== zone || tier !== selectedTier || evSource !== getEffectiveApiSource(model)) return;
+  if (rawPrices?.craftKeys?.length) updateEachAndTotalsForDungeon(zone);
+  renderProfitEstimate({
+    card: advResultsCard,
+    rawPrices,
+    chestCount, refinedCount, evBid, evAsk, rangeOn, label, foodPerDay,
     profitBoxEl: advProfitBox,
     profitDayEl: advProfitDay,
     profitHourEl: advProfitHour,
   });
-
-  advResultsCard.hidden = false;
 }
 
   function validateSimpleSimulationInputs() {
@@ -5278,7 +5147,9 @@ async function renderAdvancedResults() {
   }
 
   function applySimulationLootResult(dungeonKey, sim) {
-    const loot = getLootForDungeon(dungeonKey);
+    const loot = {};
+    loot.runeCount = sim.runeCount;
+    loot.rewardTier = selectedTier;
     loot.entry = sim.entry;        // entry keys track regular chest drops (buffed)
     loot.chest = sim.chest;        // buffed
     loot.refined = sim.refined;    // buffed
@@ -5329,6 +5200,7 @@ async function renderAdvancedResults() {
       const combatDropScrollCount = source === "advanced" ? getAdvancedCombatDropScrollCount() : 0;
 
       const sim = Calc.computeLootCountsFor24h({
+        dungeonKey: selectedDungeon,
         clearMinutes: playerParsed.ctNum,
         buffTier,
         tierKey: selectedTier,
@@ -5884,7 +5756,7 @@ async function renderAdvancedResults() {
     };
 
     const commitNormalized = (el) => {
-      const v = normalizeFoodPerDayInput(el?.value);
+      const v = getNumberShared().committedFood(el?.value);
       const stored = persistFood(v);
       list.forEach((peer) => { if (String(peer.value || "").trim() !== stored) peer.value = stored; });
       if (el && String(el.value || "").trim() !== stored) el.value = stored;
